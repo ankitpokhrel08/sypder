@@ -13,6 +13,7 @@ from pathlib import Path
 
 from spyderweb.config import Settings
 from spyderweb.perception.engine import DetectedFace, FaceEngine
+from spyderweb.retrieval.threshold import threshold_for
 from spyderweb.sources.live import LiveSource
 from spyderweb.storage.db import Database
 from spyderweb.tracking.tracker import IouTracker
@@ -48,7 +49,7 @@ class LiveWatch:
         self.engine = engine
         self.watchlist = watchlist
         self.db = db
-        self.threshold = settings.matching.threshold
+        self.threshold = threshold_for(settings, engine.model_name).value
         self.evidence_root: Path = settings.paths.resolve(settings.paths.data_dir) / "evidence"
         self.tracker = IouTracker(settings.scan.track_iou, settings.scan.track_max_gap_s)
         self.alerts = AlertManager(settings.live.alert_cooldown_s, db.next_alert_number())

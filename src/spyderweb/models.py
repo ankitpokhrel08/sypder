@@ -1,9 +1,10 @@
 """Pretrained model registry: where each model comes from and how to verify it.
 
-Only the files SPYDER actually uses are extracted, and each is checked against a
-pinned SHA-256 so every teammate runs byte-identical weights.
+All three recognizers share one detector (SCRFD-10G from InsightFace buffalo_l)
+and the same 5-point 112x112 alignment, so comparisons isolate the embedding model.
 
-InsightFace pretrained models are licensed for non-commercial research use only.
+Licences: InsightFace weights are non-commercial research only; SFace (OpenCV
+Zoo) is Apache-2.0; AdaFace weights are MIT.
 """
 
 from __future__ import annotations
@@ -16,40 +17,58 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+BUFFALO_L_ZIP = (
+    "https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip"
+)
+SFACE_URL = (
+    "https://github.com/opencv/opencv_zoo/raw/main/models/"
+    "face_recognition_sface/face_recognition_sface_2021dec.onnx"
+)
+
 
 @dataclass(frozen=True)
 class ModelFile:
+    folder: str
     name: str
-    sha256: str
+    sha256: str | None = None
+    url: str | None = None  # direct download
+    archive_url: str | None = None  # zip that contains `name`
+    manual: str | None = None  # how to obtain it when there is no download
+
+    def path(self, models_dir: Path) -> Path:
+        return models_dir / self.folder / self.name
 
 
-@dataclass(frozen=True)
-class ModelPack:
-    name: str
-    url: str
-    detector: ModelFile
-    recognizer: ModelFile
-
-    @property
-    def files(self) -> tuple[ModelFile, ...]:
-        return (self.detector, self.recognizer)
-
-
-BUFFALO_L = ModelPack(
-    name="buffalo_l",
-    url="https://github.com/deepinsight/insightface/releases/download/model-zoo/buffalo_l.zip",
-    # SCRFD-10G face detector with 5 landmarks.
-    detector=ModelFile(
-        "det_10g.onnx", "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91"
-    ),
-    # ArcFace ResNet-50 trained on WebFace600K, 512-d embeddings.
-    recognizer=ModelFile(
-        "w600k_r50.onnx", "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43"
-    ),
+DETECTOR = ModelFile(
+    folder="buffalo_l",
+    name="det_10g.onnx",
+    sha256="5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+    archive_url=BUFFALO_L_ZIP,
 )
 
-# Recognition model name in config -> pack that provides it.
-PACKS = {"arcface_r50": BUFFALO_L}
+RECOGNIZERS: dict[str, ModelFile] = {
+    # ArcFace ResNet-50 trained on WebFace600K, 512-d.
+    "arcface_r50": ModelFile(
+        folder="buffalo_l",
+        name="w600k_r50.onnx",
+        sha256="4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43",
+        archive_url=BUFFALO_L_ZIP,
+    ),
+    # SFace (sigmoid-constrained hypersphere loss), 128-d.
+    "sface": ModelFile(
+        folder="sface",
+        name="face_recognition_sface_2021dec.onnx",
+        sha256="0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+        url=SFACE_URL,
+    ),
+    # AdaFace IR-101 trained on WebFace12M, 512-d. Exported once from the official
+    # PyTorch checkpoint so SPYDER never needs PyTorch at runtime.
+    "adaface_ir101": ModelFile(
+        folder="adaface",
+        name="adaface_ir101_webface12m.onnx",
+        manual="Export it once with scripts/export_adaface_onnx.py (runs on Google Colab).",
+    ),
+}
 
 
 class ModelNotFoundError(RuntimeError):
@@ -64,56 +83,72 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-def pack_dir(models_dir: Path, pack: ModelPack) -> Path:
-    return models_dir / pack.name
+def require(models_dir: Path, file: ModelFile) -> Path:
+    """Path to an installed model file, or a clear message on how to get it."""
+    path = file.path(models_dir)
+    if not path.exists():
+        how = file.manual or "Run: uv run spyderweb models download"
+        raise ModelNotFoundError(f"Missing model {file.folder}/{file.name}. {how}")
+    return path
 
 
-def missing_files(models_dir: Path, pack: ModelPack) -> list[str]:
-    folder = pack_dir(models_dir, pack)
-    return [f.name for f in pack.files if not (folder / f.name).exists()]
+def recognizer_file(model_name: str) -> ModelFile:
+    if model_name not in RECOGNIZERS:
+        raise ModelNotFoundError(f"Unknown recognition model {model_name!r}")
+    return RECOGNIZERS[model_name]
 
 
-def require_pack(models_dir: Path, model_name: str) -> Path:
-    """Return the folder holding the model files, or explain how to download them."""
-    if model_name not in PACKS:
-        raise ModelNotFoundError(f"Model {model_name!r} is not available yet.")
-    pack = PACKS[model_name]
-    if missing := missing_files(models_dir, pack):
+def verify(models_dir: Path, file: ModelFile) -> None:
+    if file.sha256 is None:
+        return
+    actual = sha256_of(file.path(models_dir))
+    if actual != file.sha256:
         raise ModelNotFoundError(
-            f"Missing model files {missing}. Run: uv run spyderweb models download"
+            f"Checksum mismatch for {file.name}: expected {file.sha256}, got {actual}"
         )
-    return pack_dir(models_dir, pack)
 
 
-def download_pack(models_dir: Path, pack: ModelPack, log=print) -> Path:
-    """Download the pack zip, extract and verify only the files we need, delete the zip."""
-    target = pack_dir(models_dir, pack)
-    target.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory() as tmp:
-        archive = Path(tmp) / f"{pack.name}.zip"
-        log(f"Downloading {pack.url}")
-        with urllib.request.urlopen(pack.url) as response, archive.open("wb") as out:
-            shutil.copyfileobj(response, out)
-
-        with zipfile.ZipFile(archive) as zf:
-            members = {Path(m).name: m for m in zf.namelist()}
-            for file in pack.files:
-                if file.name not in members:
-                    raise ModelNotFoundError(f"{file.name} not found in {pack.url}")
-                with zf.open(members[file.name]) as src, (target / file.name).open("wb") as dst:
-                    shutil.copyfileobj(src, dst)
-
-    verify_pack(models_dir, pack)
-    log(f"Saved and verified {', '.join(f.name for f in pack.files)} in {target}")
-    return target
+def _fetch(url: str, target: Path) -> None:
+    request = urllib.request.Request(url, headers={"User-Agent": "spyderweb"})
+    with urllib.request.urlopen(request, timeout=300) as response, target.open("wb") as out:
+        shutil.copyfileobj(response, out)
 
 
-def verify_pack(models_dir: Path, pack: ModelPack) -> None:
-    folder = pack_dir(models_dir, pack)
-    for file in pack.files:
-        actual = sha256_of(folder / file.name)
-        if actual != file.sha256:
-            raise ModelNotFoundError(
-                f"Checksum mismatch for {file.name}: expected {file.sha256}, got {actual}"
-            )
+def download(models_dir: Path, files: list[ModelFile], log=print) -> None:
+    """Fetch every missing downloadable file, extract from archives, verify checksums."""
+    missing = [f for f in files if not f.path(models_dir).exists()]
+    for file in files:
+        if file not in missing:
+            verify(models_dir, file)
+            log(f"✓ {file.folder}/{file.name} already present")
+
+    for archive_url in sorted({f.archive_url for f in missing if f.archive_url}):
+        wanted = [f for f in missing if f.archive_url == archive_url]
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "pack.zip"
+            log(f"Downloading {archive_url}")
+            _fetch(archive_url, archive)
+            with zipfile.ZipFile(archive) as zf:
+                members = {Path(m).name: m for m in zf.namelist()}
+                for file in wanted:
+                    if file.name not in members:
+                        raise ModelNotFoundError(f"{file.name} not found in {archive_url}")
+                    file.path(models_dir).parent.mkdir(parents=True, exist_ok=True)
+                    with (
+                        zf.open(members[file.name]) as src,
+                        file.path(models_dir).open("wb") as dst,
+                    ):
+                        shutil.copyfileobj(src, dst)
+
+    for file in missing:
+        if file.url:
+            log(f"Downloading {file.url}")
+            file.path(models_dir).parent.mkdir(parents=True, exist_ok=True)
+            _fetch(file.url, file.path(models_dir))
+
+    for file in missing:
+        if file.path(models_dir).exists():
+            verify(models_dir, file)
+            log(f"✓ {file.folder}/{file.name} downloaded and verified")
+        elif file.manual:
+            log(f"• {file.folder}/{file.name} needs a manual step: {file.manual}")

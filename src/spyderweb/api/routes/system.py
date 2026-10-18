@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from spyderweb import __version__
+from spyderweb.retrieval.threshold import threshold_for
 
 router = APIRouter(tags=["system"])
 
@@ -27,6 +28,6 @@ def health(request: Request) -> HealthResponse:
         version=__version__,
         device=settings.device,
         model=settings.recognition.model,
-        threshold=settings.matching.threshold,
+        threshold=threshold_for(settings).value,
         target_fpir=settings.matching.target_fpir,
     )

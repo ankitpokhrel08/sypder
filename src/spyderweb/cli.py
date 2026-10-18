@@ -24,6 +24,10 @@ from spyderweb.types import SearchResult
 ConfigOption = Annotated[
     Path | None, typer.Option("--config", "-c", help="Extra YAML config to merge.")
 ]
+ModelOption = Annotated[
+    str | None,
+    typer.Option("--model", help="Recognition model (arcface_r50 | sface | adaface_ir101)."),
+]
 OperatorOption = Annotated[
     str, typer.Option("--operator", help="Operator ID written to the activity log.")
 ]
@@ -43,13 +47,13 @@ def _database(settings: Settings):
     return Database(settings.paths.resolve(settings.paths.database))
 
 
-def _engine(settings: Settings):
+def _engine(settings: Settings, model: str | None = None):
     from spyderweb.models import ModelNotFoundError
     from spyderweb.perception.engine import FaceEngine
 
     try:
         with console.status("Loading face models…"):
-            return FaceEngine(settings)
+            return FaceEngine(settings, model=model)
     except ModelNotFoundError as error:
         console.print(f"[red]{error}[/red]")
         raise typer.Exit(code=1) from error
@@ -89,25 +93,23 @@ def serve(
 
 @models_app.command("download")
 def models_download(config_path: ConfigOption = None) -> None:
-    """Download the face models (about 190 MB) and verify their checksums."""
-    from spyderweb.models import PACKS, download_pack, missing_files, verify_pack
+    """Download the detector and recognizers (~230 MB) and verify their checksums."""
+    from spyderweb.models import DETECTOR, RECOGNIZERS, download
 
     settings = load_settings(config_path)
     models_dir = settings.paths.resolve(settings.paths.models_dir)
-    for pack in {p.name: p for p in PACKS.values()}.values():
-        if not missing_files(models_dir, pack):
-            verify_pack(models_dir, pack)
-            console.print(f"[green]✓[/green] {pack.name} already present and verified")
-            continue
-        download_pack(models_dir, pack, log=console.print)
+    download(models_dir, [DETECTOR, *RECOGNIZERS.values()], log=console.print)
 
 
 @models_app.command("check")
-def models_check(config_path: ConfigOption = None) -> None:
-    """Load the models and report which hardware accelerator is used."""
+def models_check(model: ModelOption = None, config_path: ConfigOption = None) -> None:
+    """Load a model and report which hardware accelerator is used."""
     settings = load_settings(config_path)
-    engine = _engine(settings)
-    console.print(f"[green]✓[/green] {settings.recognition.model} ready on {engine.providers[0]}")
+    engine = _engine(settings, model)
+    console.print(
+        f"[green]✓[/green] {engine.model_name} ({engine.dim}-d) on {engine.recognizer.backend} · "
+        f"detector on {engine.detector.providers[0]}"
+    )
 
 
 # Enrolment ------------------------------------------------------------------
@@ -125,57 +127,70 @@ def enrol(
     views: Annotated[
         int | None, typer.Option(help="Augmented views K (default from config).")
     ] = None,
+    model: ModelOption = None,
     operator: OperatorOption = DEFAULT_OPERATOR,
     config_path: ConfigOption = None,
 ) -> None:
     """Add a subject to the watchlist from a reference photo."""
-    from spyderweb.enrolment.template import NoFaceError, build_template
-    from spyderweb.perception.engine import load_image
-    from spyderweb.storage.db import store_reference_photos
+    from spyderweb.enrolment.service import enrol_subject
+    from spyderweb.enrolment.template import NoFaceError
 
     settings = load_settings(config_path)
-    engine = _engine(settings)
-    db = _database(settings)
-    subject_id = db.next_subject_id()
-    k = views or settings.recognition.enrolment_views
-
+    engine = _engine(settings, model)
+    tag_list = [t.strip() for t in tags.split(",") if t.strip()]
     try:
-        template, quality = build_template(
-            engine, [load_image(p) for p in photos], k, subject_id, settings.recognition.model
-        )
+        subject, template = enrol_subject(
+            engine, _database(settings), settings, photos, name, operator,
+            alias, notes, tag_list, views,
+        )  # fmt: skip
     except (NoFaceError, ValueError) as error:
         console.print(f"[red]{error}[/red]")
         raise typer.Exit(code=1) from error
 
-    tag_list = [t.strip() for t in tags.split(",") if t.strip()]
-    subject = db.add_subject(template, name, operator, quality, alias, notes, tag_list)
-    store_reference_photos(settings.paths.resolve(settings.paths.data_dir), subject.id, photos)
-    db.log(
-        operator,
-        "Add subject",
-        subject.id,
-        f"Enrolled from {len(photos)} photo(s) · K={k} · quality {quality:.0%}",
-    )
     console.print(f"[green]✓ SUBJECT ARMED[/green] {subject.id} · {subject.name}")
-    console.print(f"Photo quality {quality:.0%} · K={k} augmented view(s)")
+    console.print(f"Photo quality {subject.quality:.0%} · K={template.k_views} augmented view(s)")
 
 
 @app.command()
 def subjects(config_path: ConfigOption = None) -> None:
     """List enrolled subjects."""
     settings = load_settings(config_path)
-    table = Table("ID", "Name", "Alias", "Tags", "Photos", "K", "Quality", "Added")
+    table = Table("ID", "Name", "Alias", "Tags", "Photos", "Quality", "Added by", "Added")
     for s in _database(settings).list_subjects():
         table.add_row(
-            s.id,
-            s.name,
-            s.alias,
-            ", ".join(s.tags),
-            str(s.template.n_photos),
-            str(s.template.k_views),
-            f"{s.quality:.0%}",
-            s.created_at,
-        )
+            s.id, s.name, s.alias, ", ".join(s.tags), str(len(s.photos)),
+            f"{s.quality:.0%}", s.created_by, s.created_at,
+        )  # fmt: skip
+    console.print(table)
+
+
+@app.command("add-recording")
+def add_recording(
+    video: Annotated[Path, typer.Argument(help="Recorded video file.")],
+    name: Annotated[
+        str | None, typer.Option(help="Display name, e.g. 'Corridor · 18 Oct'.")
+    ] = None,
+    camera: Annotated[str, typer.Option(help="Camera label, e.g. CAM-01.")] = "",
+    config_path: ConfigOption = None,
+) -> None:
+    """Register a recorded video so it appears in the UI's saved recordings."""
+    from spyderweb.sources.video import video_info
+
+    settings = load_settings(config_path)
+    info = video_info(video)
+    recording = _database(settings).add_recording(
+        video.resolve(), name or video.stem, camera, info.duration_s
+    )
+    console.print(f"[green]✓[/green] {recording.id} · {recording.name} · {info.duration_s:.0f}s")
+
+
+@app.command()
+def recordings(config_path: ConfigOption = None) -> None:
+    """List registered recordings."""
+    settings = load_settings(config_path)
+    table = Table("ID", "Name", "Camera", "Duration", "Path")
+    for r in _database(settings).list_recordings():
+        table.add_row(r.id, r.name, r.camera, f"{r.duration_s:.0f}s", r.path)
     console.print(table)
 
 
@@ -218,20 +233,23 @@ def scan(
         Path | None, typer.Option(help="Search with a photo without saving it.")
     ] = None,
     threshold: Annotated[float | None, typer.Option(help="Override the match threshold.")] = None,
+    model: ModelOption = None,
     operator: OperatorOption = DEFAULT_OPERATOR,
     config_path: ConfigOption = None,
 ) -> None:
     """Search recorded videos for a subject. Results are leads that need human verification."""
+    from spyderweb.enrolment.service import template_for
     from spyderweb.enrolment.template import NoFaceError, build_template
     from spyderweb.perception.engine import load_image
     from spyderweb.retrieval.search import search_tracks
+    from spyderweb.retrieval.threshold import threshold_for
 
     if (subject is None) == (photo is None):
         console.print("[red]Give exactly one of --subject or --photo.[/red]")
         raise typer.Exit(code=2)
 
     settings = load_settings(config_path)
-    engine = _engine(settings)
+    engine = _engine(settings, model)
     db = _database(settings)
 
     if subject:
@@ -239,7 +257,8 @@ def scan(
         if record is None:
             console.print(f"[red]No subject {subject}. See: spyderweb subjects[/red]")
             raise typer.Exit(code=1)
-        template, label = record.template, f"{record.id} · {record.name}"
+        template = template_for(record, engine, db, settings)
+        label = f"{record.id} · {record.name}"
     else:
         try:
             template, _ = build_template(
@@ -247,7 +266,7 @@ def scan(
                 [load_image(photo)],
                 settings.recognition.enrolment_views,
                 "quick-scan",
-                settings.recognition.model,
+                engine.model_name,
             )
         except (NoFaceError, ValueError) as error:
             console.print(f"[red]{error}[/red]")
@@ -255,7 +274,7 @@ def scan(
         label = "(unsaved photo)"
 
     indexes = [_index_with_progress(engine, video, settings) for video in videos]
-    tau = settings.matching.threshold if threshold is None else threshold
+    tau = threshold_for(settings, engine.model_name).value if threshold is None else threshold
     result = search_tracks(
         indexes, template, tau, settings.matching.top_r, settings.matching.target_fpir
     )
@@ -347,9 +366,11 @@ def watch(
     ] = None,
     photo: Annotated[Path | None, typer.Option(help="Also watch for this unsaved photo.")] = None,
     fast: Annotated[bool, typer.Option(help="Replay videos as fast as possible.")] = False,
+    model: ModelOption = None,
     config_path: ConfigOption = None,
 ) -> None:
     """Watch a live source and raise CANDIDATE MATCH alerts for armed subjects. Ctrl+C stops."""
+    from spyderweb.enrolment.service import template_for
     from spyderweb.enrolment.template import NoFaceError, build_template
     from spyderweb.perception.engine import load_image
     from spyderweb.sources.live import open_source
@@ -358,13 +379,13 @@ def watch(
     from spyderweb.watch.watchlist import Watchlist
 
     settings = load_settings(config_path)
-    engine = _engine(settings)
+    engine = _engine(settings, model)
     db = _database(settings)
 
     watchlist = Watchlist()
     for record in db.list_subjects():
         if not subject or record.id in subject:
-            watchlist.arm(record.template)
+            watchlist.arm(template_for(record, engine, db, settings))
     if photo:
         try:
             template, _ = build_template(
@@ -372,7 +393,7 @@ def watch(
                 [load_image(photo)],
                 settings.recognition.enrolment_views,
                 "QUICK-SCAN",
-                settings.recognition.model,
+                engine.model_name,
             )
         except (NoFaceError, ValueError) as error:
             console.print(f"[red]{error}[/red]")
@@ -404,11 +425,11 @@ def watch(
         console.print(f"[red]{error}[/red]")
         raise typer.Exit(code=1) from error
 
+    runner = LiveWatch(engine, watchlist, db, settings, on_alert=on_alert)
     console.print(
         f"Watching [bold]{live.source_id}[/bold] for {len(watchlist)} subject(s) · "
-        f"threshold {settings.matching.threshold:.2f} · Ctrl+C to stop"
+        f"{engine.model_name} · threshold {runner.threshold:.2f} · Ctrl+C to stop"
     )
-    runner = LiveWatch(engine, watchlist, db, settings, on_alert=on_alert)
     with contextlib.suppress(KeyboardInterrupt):
         runner.run(live)
     s = runner.stats

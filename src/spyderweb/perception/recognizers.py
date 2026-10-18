@@ -1,0 +1,85 @@
+"""Face embedding models behind one interface.
+
+Every recognizer takes 112x112 BGR crops aligned with the same 5-point ArcFace
+template (insightface `norm_crop`) and returns unit-norm embeddings.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Protocol
+
+import cv2
+import numpy as np
+import onnxruntime as ort
+
+
+def _normalise(vectors: np.ndarray) -> np.ndarray:
+    vectors = vectors.astype(np.float32).reshape(len(vectors), -1)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+class Recognizer(Protocol):
+    name: str
+    dim: int
+    backend: str  # where inference runs, for display
+
+    def embed(self, crops: list[np.ndarray]) -> np.ndarray:
+        """(N, dim) unit-norm embeddings for N aligned crops."""
+        ...
+
+
+class ArcFaceRecognizer:
+    """InsightFace ArcFace ONNX (RGB input, (x - 127.5) / 127.5)."""
+
+    def __init__(self, path: Path, providers: list[str], name: str = "arcface_r50"):
+        from insightface.model_zoo import get_model
+
+        self.name = name
+        self._model = get_model(str(path), providers=providers)
+        self._model.prepare(ctx_id=0)
+        self.dim = int(self._model.output_shape[1])
+        self.backend = self._model.session.get_providers()[0]
+
+    def embed(self, crops: list[np.ndarray]) -> np.ndarray:
+        return _normalise(self._model.get_feat(crops))
+
+
+class SFaceRecognizer:
+    """OpenCV Zoo SFace via cv2.FaceRecognizerSF (128-d)."""
+
+    def __init__(self, path: Path, name: str = "sface"):
+        self.name = name
+        self._model = cv2.FaceRecognizerSF.create(str(path), "")
+        self.dim = 128
+        self.backend = "OpenCV DNN (CPU)"
+
+    def embed(self, crops: list[np.ndarray]) -> np.ndarray:
+        return _normalise(np.stack([self._model.feature(c).flatten() for c in crops]))
+
+
+class AdaFaceRecognizer:
+    """AdaFace IR-101 exported to ONNX. Official preprocessing: BGR, (x / 255 - 0.5) / 0.5."""
+
+    def __init__(self, path: Path, providers: list[str], name: str = "adaface_ir101"):
+        self.name = name
+        self._session = ort.InferenceSession(str(path), providers=providers)
+        self._input = self._session.get_inputs()[0].name
+        self.dim = 512
+        self.backend = self._session.get_providers()[0]
+
+    def embed(self, crops: list[np.ndarray]) -> np.ndarray:
+        batch = np.stack(crops).astype(np.float32) / 255.0
+        batch = ((batch - 0.5) / 0.5).transpose(0, 3, 1, 2)  # NHWC BGR -> NCHW BGR
+        features = self._session.run(None, {self._input: batch})[0]
+        return _normalise(features)
+
+
+def load_recognizer(name: str, path: Path, providers: list[str]) -> Recognizer:
+    if name == "arcface_r50":
+        return ArcFaceRecognizer(path, providers)
+    if name == "sface":
+        return SFaceRecognizer(path)
+    if name == "adaface_ir101":
+        return AdaFaceRecognizer(path, providers)
+    raise ValueError(f"Unknown recognition model {name!r}")

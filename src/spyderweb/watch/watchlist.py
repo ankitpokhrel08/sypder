@@ -18,7 +18,7 @@ class WatchMatch:
 class Watchlist:
     def __init__(self, templates: list[Template] | None = None):
         self._ids: list[str] = []
-        self._matrix = np.zeros((0, 512), dtype=np.float32)
+        self._matrix: np.ndarray | None = None  # (n, dim); dim set by the first template
         for template in templates or []:
             self.arm(template)
 
@@ -32,18 +32,21 @@ class Watchlist:
     def arm(self, template: Template) -> None:
         """Start watching for a template (re-arming replaces the old vector)."""
         self.disarm(template.template_id)
+        row = template.vector.astype(np.float32).reshape(1, -1)
+        if self._matrix is not None and self._matrix.shape[1] != row.shape[1]:
+            raise ValueError("All armed templates must come from the same recognition model")
         self._ids.append(template.template_id)
-        self._matrix = np.vstack([self._matrix, template.vector.reshape(1, -1)])
+        self._matrix = row if self._matrix is None else np.vstack([self._matrix, row])
 
     def disarm(self, template_id: str) -> None:
-        if template_id in self._ids:
+        if template_id in self._ids and self._matrix is not None:
             i = self._ids.index(template_id)
             self._ids.pop(i)
-            self._matrix = np.delete(self._matrix, i, axis=0)
+            self._matrix = np.delete(self._matrix, i, axis=0) if self._ids else None
 
     def best_match(self, embedding: np.ndarray) -> WatchMatch | None:
         """The closest armed template, whatever its score; None if nothing is armed."""
-        if not self._ids:
+        if not self._ids or self._matrix is None:
             return None
         scores = self._matrix @ embedding.astype(np.float32)
         i = int(np.argmax(scores))

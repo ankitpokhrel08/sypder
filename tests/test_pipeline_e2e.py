@@ -14,13 +14,13 @@ from typer.testing import CliRunner
 
 from spyderweb.cli import app, live_app
 from spyderweb.config import PROJECT_ROOT, load_settings
-from spyderweb.models import BUFFALO_L, missing_files
+from spyderweb.models import DETECTOR, RECOGNIZERS
 
 MODELS_DIR = PROJECT_ROOT / "models"
 SAMPLES = Path(insightface.__file__).parent / "data" / "images"
 
 pytestmark = pytest.mark.skipif(
-    bool(missing_files(MODELS_DIR, BUFFALO_L)),
+    not all(f.path(MODELS_DIR).exists() for f in (DETECTOR, RECOGNIZERS["arcface_r50"])),
     reason="face models not downloaded (run: uv run spyderweb models download)",
 )
 

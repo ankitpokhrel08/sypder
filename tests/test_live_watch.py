@@ -38,6 +38,8 @@ def face(embedding, x: int, quality: float = 0.8) -> DetectedFace:
 class FakeEngine:
     """Returns pre-scripted faces per frame index."""
 
+    model_name = "arcface_r50"
+
     def __init__(self, script: dict[int, list[DetectedFace]]):
         self.script = script
 

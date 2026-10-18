@@ -31,6 +31,7 @@ class PathsConfig(_Section):
     models_dir: Path = Path("models")
     database: Path = Path("data/spyder.db")
     index_cache_dir: Path = Path("data/cache/indexes")
+    calibration_file: Path = Path("data/calibration.json")
 
     def resolve(self, path: Path) -> Path:
         return path if path.is_absolute() else PROJECT_ROOT / path
@@ -46,7 +47,12 @@ class RecognitionConfig(_Section):
 
 class MatchingConfig(_Section):
     target_fpir: float = Field(0.01, gt=0.0, lt=1.0)
-    threshold: float = Field(0.36, ge=-1.0, le=1.0)
+    # Used only until `spyderweb calibrate` has produced a threshold for the model.
+    provisional_thresholds: dict[str, float] = {
+        "arcface_r50": 0.36,
+        "sface": 0.36,
+        "adaface_ir101": 0.36,
+    }
     top_r: int = Field(20, ge=1)
 
 
