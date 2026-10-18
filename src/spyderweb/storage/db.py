@@ -1,4 +1,4 @@
-"""SQLite persistence: subjects (with their face template) and the append-only audit log."""
+"""SQLite persistence: subjects (with face templates), live alerts and the append-only audit log."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from spyderweb.types import Template
+from spyderweb.watch.alerts import LiveAlert
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS subjects (
@@ -27,6 +28,20 @@ CREATE TABLE IF NOT EXISTS subjects (
     k_views     INTEGER NOT NULL,
     quality     REAL NOT NULL,
     template    BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS alerts (
+    id            TEXT PRIMARY KEY,
+    subject_id    TEXT NOT NULL,
+    source_id     TEXT NOT NULL,
+    raised_at     TEXT NOT NULL,
+    updated_at    TEXT NOT NULL,
+    best_score    REAL NOT NULL,
+    best_quality  REAL NOT NULL,
+    frames_seen   INTEGER NOT NULL,
+    in_view_s     REAL NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'unverified',
+    resolved_at   TEXT,
+    evidence_dir  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS audit (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,6 +69,25 @@ class Subject:
     created_by: str
     quality: float
     template: Template
+
+
+@dataclass(frozen=True)
+class StoredAlert:
+    id: str
+    subject_id: str
+    source_id: str
+    raised_at: str
+    updated_at: str
+    best_score: float
+    best_quality: float
+    frames_seen: int
+    in_view_s: float
+    status: str
+    resolved_at: str | None
+    evidence_dir: str
+
+
+RESOLVED_STATUSES = ("confirmed", "rejected")
 
 
 @dataclass(frozen=True)
@@ -128,6 +162,56 @@ class Database:
     def list_subjects(self) -> list[Subject]:
         rows = self._conn.execute("SELECT * FROM subjects ORDER BY id DESC").fetchall()
         return [_subject_from_row(r) for r in rows]
+
+    # Alerts -----------------------------------------------------------------
+
+    def next_alert_number(self) -> int:
+        row = self._conn.execute(
+            "SELECT MAX(CAST(SUBSTR(id, 5) AS INTEGER)) FROM alerts"
+        ).fetchone()
+        return (row[0] or 0) + 1
+
+    def upsert_alert(self, alert: LiveAlert, evidence: Path) -> None:
+        now = _now()
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO alerts (id, subject_id, source_id, raised_at, updated_at, best_score,
+                                    best_quality, frames_seen, in_view_s, status, evidence_dir)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    updated_at = excluded.updated_at, best_score = excluded.best_score,
+                    best_quality = excluded.best_quality, frames_seen = excluded.frames_seen,
+                    in_view_s = excluded.in_view_s
+                """,
+                (
+                    alert.alert_id,
+                    alert.subject_id,
+                    alert.source_id,
+                    alert.raised_at,
+                    now,
+                    alert.best_score,
+                    alert.best_quality,
+                    alert.frames_seen,
+                    alert.in_view_s,
+                    alert.status,
+                    str(evidence),
+                ),
+            )
+
+    def set_alert_status(self, alert_id: str, status: str) -> None:
+        resolved_at = _now() if status in RESOLVED_STATUSES else None
+        with self._conn:
+            self._conn.execute(
+                "UPDATE alerts SET status = ?, resolved_at = ? WHERE id = ?",
+                (status, resolved_at, alert_id),
+            )
+
+    def list_alerts(self) -> list[StoredAlert]:
+        rows = self._conn.execute(
+            "SELECT * FROM alerts ORDER BY raised_at DESC, id DESC"
+        ).fetchall()
+        return [StoredAlert(**dict(r)) for r in rows]
 
     # Audit log --------------------------------------------------------------
 

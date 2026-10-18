@@ -43,6 +43,7 @@ One shot person identification from low resolution surveillance video using deep
 | D24 | Default recognizer is **ArcFace R50** (InsightFace `buffalo_l`: SCRFD-10G detector + `w600k_r50`), not R100. Only the two needed ONNX files are kept, checksum-pinned. |
 | D25 | `device: auto` → CoreML on Mac (~5× faster than CPU on the M2: 82 vs 431 ms per 1280×886 frame), CUDA if present, else CPU. Falls back to CPU if CoreML fails to start. |
 | D26 | Match threshold is a **provisional fixed 0.36** until calibration in M5. Face quality is a provisional heuristic (detector score × size × sharpness) until ADR-002 / E4. |
+| D27 | An alert's best face is replaced only on a clear improvement (similarity +0.02, or quality +5% at similar similarity) so frame jitter doesn't rewrite evidence; alert stats (frames seen, time in view) are still updated on every sighting. |
 
 ---
 

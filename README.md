@@ -39,7 +39,9 @@ cd frontend && npm run dev
 | `uv run spyderweb log` | Show the activity log |
 | `uv run spyderweb serve` | Run the API server |
 | `uv run spyderweb config` | Show the effective configuration |
-| `uv run spydercam --source mac` | Live watch (milestone M2) |
+| `uv run spydercam --source mac` | Live watch on the Mac camera; also a video file (REPLAY) or a stream URL |
+| `uv run spydercam --source mac --photo face.jpg` | Live watch for an unsaved photo (quick scan) |
+| `uv run spyderweb gc` | Delete expired alert evidence and old video caches |
 | `make test` / `make lint` | Tests and lint for backend and frontend |
 
 ## UI demo mode

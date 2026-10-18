@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from spyderweb.cli import app
+from spyderweb.cli import app, live_app
 from spyderweb.config import PROJECT_ROOT, load_settings
 from spyderweb.models import BUFFALO_L, missing_files
 
@@ -101,3 +101,17 @@ def test_enrol_then_find_in_one_video_and_not_the_other(tmp_path: Path, config: 
 
     log = run("log", "--config", str(config))
     assert "Add subject" in log and "Search" in log
+
+
+def test_live_watch_raises_one_alert_and_stores_only_its_evidence(tmp_path: Path, config: Path):
+    reference, group, without = split_group_photo(tmp_path)
+    clip = make_video(group, tmp_path / "replay.mp4", scale=0.5, seconds=3.0)
+    run("enrol", str(reference), "--name", "Sample A", "--config", str(config))
+
+    result = runner.invoke(live_app, ["--source", str(clip), "--fast", "--config", str(config)])
+
+    assert result.exit_code == 0, result.output
+    assert result.output.count("CANDIDATE MATCH") == 1
+    assert "1 alert(s) raised" in result.output
+    evidence = tmp_path / "data" / "evidence"
+    assert [p.name for p in evidence.iterdir()] == ["ALT-0001"]

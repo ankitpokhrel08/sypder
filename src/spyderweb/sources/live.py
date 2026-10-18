@@ -1,0 +1,116 @@
+"""Live frame sources: the Mac camera, a network stream, or a recording replayed in real time.
+
+Every source yields `Frame`s at about `sample_fps`. Live captures always hand
+out the newest frame and drop older ones, so processing never lags behind.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Protocol
+
+import cv2
+
+from spyderweb.sources.video import sample_frames
+from spyderweb.types import Frame
+
+
+class LiveSource(Protocol):
+    source_id: str
+
+    def frames(self) -> Iterator[Frame]: ...
+
+    def close(self) -> None: ...
+
+
+class ReplaySource:
+    """A recorded video played as if it were live (shown as REPLAY in the UI)."""
+
+    def __init__(self, path: Path, sample_fps: float, realtime: bool = True):
+        self.path = path
+        self.sample_fps = sample_fps
+        self.realtime = realtime
+        self.source_id = path.name
+        self._stopped = False
+
+    def frames(self) -> Iterator[Frame]:
+        started = time.monotonic()
+        for frame in sample_frames(self.path, self.sample_fps, self.source_id):
+            if self._stopped:
+                return
+            if self.realtime:
+                delay = frame.timestamp_s - (time.monotonic() - started)
+                if delay > 0:
+                    time.sleep(delay)
+            yield frame
+
+    def close(self) -> None:
+        self._stopped = True
+
+
+class CaptureSource:
+    """A camera (device index, e.g. 0 for the Mac camera) or a stream URL (RTSP/HTTP).
+
+    A background thread keeps only the latest frame; `frames()` samples it at
+    `sample_fps`, so slow processing drops frames instead of building a backlog.
+    """
+
+    def __init__(self, target: int | str, sample_fps: float, source_id: str | None = None):
+        self.target = target
+        self.sample_fps = sample_fps
+        self.source_id = source_id or (f"CAM-{target}" if isinstance(target, int) else str(target))
+        self._capture = cv2.VideoCapture(target)
+        if not self._capture.isOpened():
+            raise ValueError(
+                f"Could not open camera/stream {target!r}. On macOS, allow camera access "
+                "for your terminal in System Settings → Privacy & Security → Camera."
+            )
+        self._latest = None
+        self._lock = threading.Lock()
+        self._running = True
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _read_loop(self) -> None:
+        while self._running:
+            ok, image = self._capture.read()
+            if not ok:
+                time.sleep(0.05)
+                continue
+            with self._lock:
+                self._latest = image
+
+    def frames(self) -> Iterator[Frame]:
+        interval = 1.0 / self.sample_fps
+        started = time.monotonic()
+        index = 0
+        while self._running:
+            tick = time.monotonic()
+            with self._lock:
+                image = self._latest
+            if image is not None:
+                yield Frame(self.source_id, index, tick - started, image)
+                index += 1
+            time.sleep(max(0.0, interval - (time.monotonic() - tick)))
+
+    def close(self) -> None:
+        self._running = False
+        self._reader.join(timeout=1)
+        self._capture.release()
+
+
+def open_source(spec: str, sample_fps: float, realtime: bool = True) -> LiveSource:
+    """'mac' → built-in camera; a digit → camera index; a URL → stream; else a video file."""
+    if spec == "mac":
+        return CaptureSource(0, sample_fps, source_id="MAC-CAM")
+    if spec.isdigit():
+        return CaptureSource(int(spec), sample_fps)
+    if "://" in spec:
+        return CaptureSource(spec, sample_fps)
+    path = Path(spec)
+    if not path.exists():
+        raise ValueError(f"No such video file: {spec}")
+    return ReplaySource(path, sample_fps, realtime)

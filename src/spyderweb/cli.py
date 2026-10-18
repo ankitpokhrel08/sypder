@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 from pathlib import Path
 from typing import Annotated
@@ -315,13 +316,106 @@ def log_command(config_path: ConfigOption = None) -> None:
     console.print(table)
 
 
+@app.command()
+def gc(config_path: ConfigOption = None) -> None:
+    """Delete expired alert evidence and old video index caches."""
+    from spyderweb.storage.gc import run_gc
+
+    settings = load_settings(config_path)
+    paths = settings.paths
+    report = run_gc(
+        _database(settings),
+        paths.resolve(paths.data_dir),
+        paths.resolve(paths.index_cache_dir),
+        settings.storage,
+    )
+    console.print(f"Removed {report.count} item(s).")
+    for path in report.removed:
+        console.print(f"  [dim]{path}[/dim]")
+
+
 # Live -----------------------------------------------------------------------
 
 
 @live_app.command()
 def watch(
-    source: Annotated[str, typer.Option(help="'mac' for the built-in camera or a video path.")],
+    source: Annotated[
+        str, typer.Option(help="'mac' (built-in camera), a camera index, a stream URL or a video.")
+    ],
+    subject: Annotated[
+        list[str] | None, typer.Option(help="Subject ID to watch for (repeatable). Default: all.")
+    ] = None,
+    photo: Annotated[Path | None, typer.Option(help="Also watch for this unsaved photo.")] = None,
+    fast: Annotated[bool, typer.Option(help="Replay videos as fast as possible.")] = False,
+    config_path: ConfigOption = None,
 ) -> None:
-    """Watch a live source for armed subjects. Implemented in milestone M2."""
-    typer.echo(f"Live watch is not implemented yet (milestone M2). Source: {source}", err=True)
-    raise typer.Exit(code=1)
+    """Watch a live source and raise CANDIDATE MATCH alerts for armed subjects. Ctrl+C stops."""
+    from spyderweb.enrolment.template import NoFaceError, build_template
+    from spyderweb.perception.engine import load_image
+    from spyderweb.sources.live import open_source
+    from spyderweb.watch.alerts import AlertEvent, LiveAlert
+    from spyderweb.watch.runner import LiveWatch
+    from spyderweb.watch.watchlist import Watchlist
+
+    settings = load_settings(config_path)
+    engine = _engine(settings)
+    db = _database(settings)
+
+    watchlist = Watchlist()
+    for record in db.list_subjects():
+        if not subject or record.id in subject:
+            watchlist.arm(record.template)
+    if photo:
+        try:
+            template, _ = build_template(
+                engine,
+                [load_image(photo)],
+                settings.recognition.enrolment_views,
+                "QUICK-SCAN",
+                settings.recognition.model,
+            )
+        except (NoFaceError, ValueError) as error:
+            console.print(f"[red]{error}[/red]")
+            raise typer.Exit(code=1) from error
+        watchlist.arm(template)
+        db.log(DEFAULT_OPERATOR, "Quick scan", "(unsaved photo)", f"Live watch armed · {source}")
+    if not len(watchlist):
+        console.print("[red]Nothing to watch for. Enrol a subject or pass --photo.[/red]")
+        raise typer.Exit(code=1)
+
+    names = {s.id: s.name for s in db.list_subjects()} | {"QUICK-SCAN": "(unsaved photo)"}
+
+    def on_alert(event: AlertEvent, alert: LiveAlert) -> None:
+        who = f"{alert.subject_id} · {names.get(alert.subject_id, '')}"
+        if event is AlertEvent.RAISED:
+            console.print(
+                f"[bold yellow]⚠ CANDIDATE MATCH — UNVERIFIED[/bold yellow] {alert.alert_id} · "
+                f"{who} · {alert.source_id} · similarity {alert.best_score:.2f}"
+            )
+        else:
+            console.print(
+                f"[dim]  ↻ {alert.alert_id} clearer face · similarity {alert.best_score:.2f} · "
+                f"quality {alert.best_quality:.0%}[/dim]"
+            )
+
+    try:
+        live = open_source(source, settings.live.sample_fps, realtime=not fast)
+    except ValueError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+
+    console.print(
+        f"Watching [bold]{live.source_id}[/bold] for {len(watchlist)} subject(s) · "
+        f"threshold {settings.matching.threshold:.2f} · Ctrl+C to stop"
+    )
+    runner = LiveWatch(engine, watchlist, db, settings, on_alert=on_alert)
+    with contextlib.suppress(KeyboardInterrupt):
+        runner.run(live)
+    s = runner.stats
+    console.print(
+        f"\nStopped. {s.frames} frames · {s.faces} faces · {s.faces_rejected} too unclear · "
+        f"{s.alerts_raised} alert(s) raised"
+    )
+    console.print(
+        "[dim]Investigative leads only. Every candidate requires human verification.[/dim]"
+    )
