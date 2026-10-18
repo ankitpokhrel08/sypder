@@ -21,9 +21,9 @@ dist/
 configs/local.yaml
 
 # Data, models, recordings — never committed
-data/
-models/
-recordings/
+/data/
+/models/
+/recordings/
 *.mp4
 *.mov
 *.avi
