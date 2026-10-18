@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;background:#020307;color:#D0D0E0;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+a{color:#D0D0E0}a:hover{color:#FA0A1A}
+input,textarea,button{font:inherit;color:inherit}
+input[type=range]{accent-color:#FA0A1A}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#282830}::-webkit-scrollbar-track{background:transparent}
+@keyframes spyScan{0%{top:-2%}100%{top:102%}}
+@keyframes spyPulse{0%,100%{box-shadow:0 0 0 1px rgba(245,165,36,.9),0 0 24px rgba(245,165,36,.25)}50%{box-shadow:0 0 0 1px rgba(245,165,36,1),0 0 48px rgba(245,165,36,.5)}}
+@keyframes spyBlink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes spyLegs{0%{clip-path:circle(6% at 49% 56%);transform:scale(.82);opacity:.2}60%{opacity:1}100%{clip-path:circle(80% at 49% 56%);transform:scale(1);opacity:1}}
+@keyframes spyIris{0%{transform:translate(-50%,-50%) scale(1)}100%{transform:translate(-50%,-50%) scale(0)}}
+@keyframes spyLock{0%{transform:translate(-50%,-50%) scale(2.2) rotate(-120deg);opacity:0}70%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1);opacity:0}}
+@keyframes spyFade{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes spyReticle{0%{transform:scale(1.6);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes spySpin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="position:relative;min-height:100vh;background:#020307;color:#D0D0E0;font-family:Inter,system-ui,sans-serif;font-size:14px;overflow:hidden">
+<div style="position:absolute;inset:0;pointer-events:none;background-image:repeating-conic-gradient(from 0deg at 100% 0%,rgba(208,208,224,.035) 0deg .3deg,transparent .3deg 12deg),repeating-radial-gradient(circle at 100% 0%,transparent 0 119px,rgba(208,208,224,.03) 120px 121px),radial-gradient(ellipse at 30% 0%,rgba(250,10,26,.06),transparent 55%)"></div>
+<div style="position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(208,208,224,.022) 0 1px,transparent 1px 3px);z-index:50"></div>
+
+<sc-if value="{{ isBoot }}" hint-placeholder-val="{{ false }}">
+<div data-screen-label="01 Boot" style="position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:40px 20px">
+  <div style="position:relative;width:300px;aspect-ratio:1">
+    <img src="assets/spyder-mark.png" alt="SPYDER" style="width:100%;height:100%;display:block;filter:drop-shadow(0 0 22px rgba(250,10,26,.35));animation:{{ aLegs }}">
+    <div style="position:absolute;left:49%;top:56.5%;width:22%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#0A0B10 55%,#181820);border:1px solid #383840;animation:{{ aIris }}"></div>
+    <div style="position:absolute;left:49%;top:56.5%;width:44%;aspect-ratio:1;border-radius:50%;border:2px dashed #FA0A1A;opacity:0;animation:{{ aLock }}"></div>
+  </div>
+  <img src="assets/spyder-wordmark.png" alt="SPYDER — See. Identify. Investigate." style="width:380px;max-width:80vw;display:block;opacity:0;animation:{{ aWord }}">
+  <div style="width:380px;max-width:90vw;display:flex;flex-direction:column;gap:8px;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.08em;min-height:110px">
+    <sc-for list="{{ bootChecks }}" as="c" hint-placeholder-count="4">
+      <div style="display:flex;justify-content:space-between;gap:12px;animation:spyFade .35s ease both">
+        <span style="color:#D0D0E0">{{ c.label }}</span><span style="color:#22C55E">✓ {{ c.ok }}</span>
+      </div>
+    </sc-for>
+  </div>
+  <sc-if value="{{ bootReady }}" hint-placeholder-val="{{ false }}">
+    <div style="width:380px;max-width:90vw;display:flex;flex-direction:column;gap:12px;animation:spyFade .5s ease both">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// OPERATOR SIGN-IN</div>
+      <div style="display:flex;gap:8px">
+        <input value="{{ operator }}" onChange="{{ setOperator }}" onKeyDown="{{ signKey }}" placeholder="Operator ID" style="flex:1;min-width:0;height:44px;padding:0 14px;background:#181820;border:1px solid #383840;outline:none;font-family:'JetBrains Mono',monospace;font-size:14px;color:#D0D0E0;clip-path:polygon(0 0,100% 0,100% 100%,10px 100%,0 calc(100% - 10px))" style-focus="border-color:#FA0A1A;box-shadow:0 0 0 1px #FA0A1A">
+        <button onClick="{{ signIn }}" style="height:44px;padding:0 18px;border:none;background:#FA0A1A;color:#FBF5F5;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.14em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:0 0 24px rgba(250,10,26,.45)" style-hover="background:#ff2a38" style-active="background:#B00012">AUTHENTICATE</button>
+      </div>
+      <div style="font-size:12px;color:#8A8A98;line-height:1.5">Sign-in is required. Every action you take is written to the activity log under your operator ID.</div>
+    </div>
+  </sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ inApp }}" hint-placeholder-val="{{ true }}">
+<div style="position:relative;height:100vh;min-height:760px;display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:46px minmax(0,1fr) 28px">
+
+  <header style="grid-column:1 / 3;display:flex;align-items:center;gap:20px;padding:0 16px 0 0;background:#0A0B10;border-bottom:1px solid #282830;min-width:0">
+    <div style="width:76px;height:100%;display:flex;align-items:center;justify-content:center;border-right:1px solid #282830"><img src="assets/spyder-mark.png" alt="" style="width:34px;height:34px;filter:drop-shadow(0 0 8px rgba(250,10,26,.5))"></div>
+    <div style="font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.32em;text-shadow:0 0 14px rgba(208,208,224,.35)">SP<span style="color:#FA0A1A;text-shadow:0 0 12px rgba(250,10,26,.6)">Y</span>DER</div>
+    <div style="flex:1;min-width:0;display:flex;align-items:center;gap:18px;overflow:hidden;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em;color:#8A8A98;white-space:nowrap">
+      <span>MODEL <b style="color:#D0D0E0;font-weight:500">{{ model }}</b></span>
+      <span>THRESHOLD <b style="color:#D0D0E0;font-weight:500">{{ thresholdTxt }}</b></span>
+      <span>FALSE ALARMS <b style="color:#D0D0E0;font-weight:500">{{ far }}</b></span>
+      <span><b style="color:#D0D0E0;font-weight:500">5</b> FRAMES/S</span>
+      <span>FACES <b style="color:#D0D0E0;font-weight:500">{{ facesTxt }}</b></span>
+      <span>LOAD <b style="color:#D0D0E0;font-weight:500">{{ load }}%</b></span>
+      <span>WATCHLIST <b style="color:#D0D0E0;font-weight:500">{{ wlCount }}</b></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;font-family:'JetBrains Mono',monospace;font-size:11px;white-space:nowrap">
+      <span style="display:flex;align-items:center;gap:6px;color:#D0D0E0"><span style="width:6px;height:6px;border-radius:50%;background:#22C55E"></span>{{ operator }}</span>
+      <span style="color:#D0D0E0;font-size:13px">{{ clock }}</span>
+    </div>
+  </header>
+
+  <nav style="display:flex;flex-direction:column;align-items:stretch;padding:10px 0;gap:2px;background:#0A0B10;border-right:1px solid #282830">
+    <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+      <button onClick="{{ n.go }}" title="{{ n.title }}" style="position:relative;height:60px;border:none;background:{{ n.bg }};color:{{ n.color }};cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px" style-hover="background:#181820;color:#D0D0E0">
+        <span style="position:absolute;left:0;top:12px;bottom:12px;width:2px;background:{{ n.bar }};box-shadow:0 0 10px {{ n.bar }}"></span>
+        <span style="font-size:19px;line-height:1">{{ n.g }}</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.12em">{{ n.l }}</span>
+      </button>
+    </sc-for>
+  </nav>
+
+  <main style="position:relative;overflow:auto;min-width:0">
+
+  <sc-if value="{{ sCommand }}" hint-placeholder-val="{{ true }}">
+  <div data-screen-label="02 Command Centre" style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px;min-height:100%">
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// CAMERA WALL</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">{{ camsOnlineTxt }}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:{{ wallCols }};gap:12px">
+        <sc-for list="{{ cams }}" as="cam" hint-placeholder-count="4">
+          <div data-cam="{{ cam.id }}" style="position:relative;aspect-ratio:16/9;background:repeating-linear-gradient(135deg,#14141B 0 10px,#111117 10px 20px);border:1px solid {{ cam.border }};overflow:hidden;box-shadow:{{ cam.glow }}">
+            <div style="position:absolute;left:0;right:0;bottom:0;height:38%;background:linear-gradient(transparent,#202028)"></div>
+            <sc-for list="{{ cam.people }}" as="p" hint-placeholder-count="0">
+              <div style="position:absolute;left:{{ p.x }}%;bottom:0;width:{{ p.w }}%;height:{{ p.h }}%;display:flex;flex-direction:column;align-items:center;opacity:{{ p.op }};filter:{{ p.blur }}">
+                <div style="position:relative;width:44%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5C5C68,#33333C)">
+                  <div style="position:absolute;inset:-18%;border:1px solid {{ p.box }};box-shadow:{{ p.boxGlow }}">
+                    <span style="position:absolute;left:-1px;top:100%;margin-top:2px;padding:1px 4px;background:{{ p.tagBg }};color:{{ p.tagFg }};font-family:'JetBrains Mono',monospace;font-size:9px;white-space:nowrap;letter-spacing:.04em">{{ p.label }}</span>
+                  </div>
+                </div>
+                <div style="flex:1;width:100%;margin-top:8%;border-radius:45% 45% 0 0 / 28% 28% 0 0;background:linear-gradient(#3C3C46,#24242C)"></div>
+              </div>
+            </sc-for>
+            <sc-if value="{{ cam.offline }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(2,3,7,.82)">
+                <div style="font-size:26px;color:#FA0A1A">⊘</div>
+                <div style="font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.14em;color:#FA0A1A">CAMERA OFFLINE</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">No signal since 20:31:44</div>
+                <button onClick="{{ cam.reconnect }}" style="height:30px;padding:0 14px;border:1px solid #383840;background:#181820;color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;cursor:pointer" style-hover="border-color:#D0D0E0">↻ RECONNECT</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{ cam.online }}" hint-placeholder-val="{{ true }}">
+              <div style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(250,10,26,.7),transparent);box-shadow:0 0 12px rgba(250,10,26,.6);animation:{{ aScan }}"></div>
+            </sc-if>
+            <div style="position:absolute;left:0;top:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:linear-gradient(rgba(2,3,7,.85),transparent)">
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em;color:#D0D0E0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ cam.name }}</span>
+              <span style="display:flex;align-items:center;gap:5px;flex:none;white-space:nowrap;padding:2px 7px;border:1px solid {{ cam.badgeBorder }};color:{{ cam.badgeColor }};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em"><span style="width:6px;height:6px;border-radius:50%;background:{{ cam.badgeColor }};animation:{{ cam.dotAnim }}"></span>{{ cam.badge }}</span>
+            </div>
+            <sc-if value="{{ cam.online }}" hint-placeholder-val="{{ true }}"><div style="position:absolute;right:8px;bottom:8px;padding:2px 7px;background:rgba(2,3,7,.75);font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">FACES SEEN <b style="color:#D0D0E0;font-weight:500">{{ cam.faces }}</b></div></sc-if>
+            <sc-if value="{{ cam.watched }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;left:8px;bottom:8px;padding:2px 7px;border:1px solid #FA0A1A;background:rgba(2,3,7,.75);font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;color:#FBF5F5">◎ LIVE WATCH</div>
+            </sc-if>
+            <div style="position:absolute;left:4px;top:4px;width:12px;height:12px;border-left:1px solid #8A8A98;border-top:1px solid #8A8A98"></div>
+            <div style="position:absolute;right:4px;top:4px;width:12px;height:12px;border-right:1px solid #8A8A98;border-top:1px solid #8A8A98"></div>
+            <div style="position:absolute;left:4px;bottom:4px;width:12px;height:12px;border-left:1px solid #8A8A98;border-bottom:1px solid #8A8A98"></div>
+            <div style="position:absolute;right:4px;bottom:4px;width:12px;height:12px;border-right:1px solid #8A8A98;border-bottom:1px solid #8A8A98"></div>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;flex:1;min-height:200px">
+        <div style="display:flex;flex-direction:column;gap:12px;padding:14px;background:rgba(24,24,32,.7);border:1px solid #282830;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))">
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// WATCHLIST · {{ wlCount }}</span><a onClick="{{ goWatchlist }}" style="font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;color:#D0D0E0">VIEW ALL →</a></div>
+          <div style="display:flex;flex-wrap:wrap;gap:12px">
+            <sc-for list="{{ subjects }}" as="s" hint-placeholder-count="7">
+              <button onClick="{{ s.open }}" title="{{ s.name }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;border:none;background:none;cursor:pointer;padding:0;width:58px">
+                <span style="position:relative;width:48px;height:48px;border-radius:50%;padding:2px;border:2px {{ s.ringStyle }} {{ s.ring }};box-shadow:{{ s.ringGlow }}">
+                  <span style="position:relative;display:block;width:100%;height:100%;border-radius:50%;overflow:hidden;background:#202028">
+                    <span style="position:absolute;left:31%;top:20%;width:38%;height:38%;border-radius:50%;background:{{ s.head }}"></span>
+                    <span style="position:absolute;left:14%;top:62%;width:72%;height:50%;border-radius:50% 50% 0 0;background:{{ s.body }}"></span>
+                  </span>
+                </span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:9px;color:{{ s.stColor }};letter-spacing:.06em;white-space:nowrap">{{ s.stShort }}</span>
+              </button>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:14px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98;margin-top:auto"><span><span style="color:#F5A524">●</span> SEEN = recently sighted</span><span>◌ WATCHING = no sighting yet</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:14px;background:rgba(10,11,16,.85);border:1px solid #282830;min-height:0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))">
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// ACTIVITY FEED</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#22C55E">● STREAMING</span></div>
+          <div style="flex:1;min-height:0;max-height:220px;overflow:hidden;display:flex;flex-direction:column;gap:5px;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.35;-webkit-mask-image:linear-gradient(#000 70%,transparent)">
+            <sc-for list="{{ feed }}" as="f" hint-placeholder-count="8">
+              <div style="display:flex;gap:8px;color:{{ f.color }};white-space:nowrap"><span style="color:#8A8A98">{{ f.t }}</span><span>·</span><span style="width:84px;flex:none">{{ f.cam }}</span><span>·</span><span style="overflow:hidden;text-overflow:ellipsis">{{ f.msg }}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div style="position:relative;display:flex;flex-direction:column;gap:12px;padding:16px;background:rgba(24,24,32,.8);border:1px solid #383840;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// QUICK SCAN</span>
+          <sc-if value="{{ qsArmed }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;padding:3px 8px;background:#FA0A1A;color:#FBF5F5;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;box-shadow:0 0 16px rgba(250,10,26,.5)"><span style="width:6px;height:6px;border-radius:50%;background:#FBF5F5;animation:{{ aBlink }}"></span>LIVE WATCH ARMED</span></sc-if>
+        </div>
+        <input type="file" accept="image/*" ref="{{ fileRef }}" onChange="{{ onFile }}" style="display:none">
+        <sc-if value="{{ qsIdle }}" hint-placeholder-val="{{ true }}">
+          <div onClick="{{ pickFile }}" onDragOver="{{ dragOver }}" onDragLeave="{{ dragLeave }}" onDrop="{{ onDrop }}" style="position:relative;height:168px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;background:{{ dropBg }};border:1px dashed {{ dropBorder }}" style-hover="border-color:#FA0A1A;background:rgba(250,10,26,.06)">
+            <div style="position:relative;width:46px;height:46px;border-radius:50%;border:1px solid #FA0A1A;box-shadow:0 0 14px rgba(250,10,26,.4)">
+              <div style="position:absolute;left:50%;top:-8px;bottom:-8px;width:1px;background:#FA0A1A"></div><div style="position:absolute;top:50%;left:-8px;right:-8px;height:1px;background:#FA0A1A"></div>
+              <div style="position:absolute;inset:16px;border-radius:50%;background:#FA0A1A"></div>
+            </div>
+            <div style="font-family:Michroma,sans-serif;font-size:13px;letter-spacing:.14em;text-shadow:0 0 14px rgba(208,208,224,.35)">DROP PHOTO TO SCAN</div>
+            <div style="font-size:12px;color:#8A8A98">One clear photo of one face · or click to browse</div>
+          </div>
+          <button onClick="{{ useSample }}" style="align-self:flex-start;border:none;background:none;padding:0;color:#8A8A98;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;text-decoration:underline;text-underline-offset:3px" style-hover="color:#D0D0E0">Use demo photo (SUB-0007 reference)</button>
+        </sc-if>
+        <sc-if value="{{ qsBusyOrArmed }}" hint-placeholder-val="{{ false }}">
+          <div style="display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:start">
+            <div style="position:relative;width:96px;height:120px;background:#202028;overflow:hidden;border:1px solid #383840">
+              <sc-if value="{{ qsHasPhoto }}" hint-placeholder-val="{{ false }}"><img src="{{ qsPhoto }}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1)"></sc-if>
+              <sc-if value="{{ qsNoPhoto }}" hint-placeholder-val="{{ true }}"><div style="position:absolute;left:30%;top:18%;width:40%;aspect-ratio:1;border-radius:50%;background:#6A6A78"></div><div style="position:absolute;left:12%;top:58%;width:76%;height:50%;border-radius:50% 50% 0 0;background:#454550"></div></sc-if>
+              <div style="position:absolute;left:22%;top:12%;width:56%;height:46%;border:1px solid {{ qsBoxColor }}"></div>
+              <sc-if value="{{ qsAnalyzing }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;left:0;right:0;height:2px;background:#FA0A1A;box-shadow:0 0 10px #FA0A1A;animation:spyScan 1.1s linear infinite"></div></sc-if>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+              <sc-if value="{{ qsAnalyzing }}" hint-placeholder-val="{{ false }}">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#D0D0E0">Finding face…</div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">Checking photo quality</div>
+              </sc-if>
+              <sc-if value="{{ qsArmed }}" hint-placeholder-val="{{ false }}">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">1 FACE FOUND</div>
+                <div style="display:flex;align-items:center;gap:8px"><span style="padding:2px 8px;border:1px solid #22C55E;color:#22C55E;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em">✓ PHOTO QUALITY 84% · GOOD</span></div>
+                <div style="font-size:12px;color:#D0D0E0;line-height:1.45">Watching <b>CAM-01</b> and <b>LAPTOP-CAM</b> for this face from <span style="font-family:'JetBrains Mono',monospace">20:44:03</span> onward.</div>
+              </sc-if>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ qsShowRecBtn }}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{ qsOpenPicker }}" style="height:36px;border:1px solid #383840;background:#202028;color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;cursor:pointer;text-align:left;padding:0 12px" style-hover="border-color:#D0D0E0">＋ Also scan recorded videos…</button>
+        </sc-if>
+        <sc-if value="{{ qsPicker }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:6px;padding:10px;background:#0A0B10;border:1px solid #282830">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">SAVED RECORDINGS</div>
+            <sc-for list="{{ qsRecList }}" as="r" hint-placeholder-count="3">
+              <label style="display:flex;align-items:center;gap:10px;padding:6px 4px;cursor:pointer;font-size:12px">
+                <input type="checkbox" checked="{{ r.on }}" onChange="{{ r.toggle }}" style="accent-color:#FA0A1A">
+                <span style="flex:1">{{ r.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ r.dur }}</span>
+              </label>
+            </sc-for>
+            <button onClick="{{ qsRunScan }}" style="height:34px;margin-top:4px;border:1px solid #FA0A1A;background:rgba(250,10,26,.12);color:#FBF5F5;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.14em;cursor:pointer" style-hover="background:rgba(250,10,26,.25)">SCAN {{ qsRecCount }} RECORDING(S)</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{ qsScanning }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:#0A0B10;border:1px solid #282830;font-family:'JetBrains Mono',monospace;font-size:11px">
+            <div style="display:flex;justify-content:space-between"><span style="color:#8A8A98">SCANNING RECORDINGS</span><span>{{ qsProg }}%</span></div>
+            <div style="height:4px;background:#282830"><div style="height:100%;width:{{ qsProg }}%;background:#FA0A1A;box-shadow:0 0 8px #FA0A1A"></div></div>
+            <div style="display:flex;justify-content:space-between;color:#8A8A98"><span>{{ qsFacesTxt }} faces checked</span><span>{{ qsEta }}</span></div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ qsNoMatch }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;background:#0A0B10;border:1px solid #6B7280">
+            <div style="display:flex;align-items:center;gap:8px;font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.12em;color:#D0D0E0"><span style="width:18px;height:18px;border-radius:50%;border:1.5px solid #6B7280;display:inline-flex;align-items:center;justify-content:center;font-size:10px;color:#8A8A98">✕</span>NO MATCH FOUND</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98;line-height:1.6">{{ qsRecNames }} · {{ qsFacesTxt }} faces checked<br>Closest <b style="color:#D0D0E0">0.31</b> · below threshold <b style="color:#D0D0E0">{{ thresholdTxt }}</b></div>
+            <div style="position:relative;height:6px;background:#282830"><div style="position:absolute;left:0;top:0;bottom:0;width:31%;background:#6B7280"></div><div style="position:absolute;left:{{ thrPct100 }}%;top:-4px;bottom:-4px;width:2px;background:#FA0A1A"></div></div>
+            <div style="font-size:11px;color:#8A8A98">Live watch stays armed.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ qsFound }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(245,165,36,.08);border:1px solid #F5A524">
+            <div style="font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;color:#F5A524">⚠ 3 CANDIDATE MATCHES — UNVERIFIED</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">{{ qsFacesTxt }} faces checked · best 0.52</div>
+            <a onClick="{{ goSearchResults }}" style="font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer">REVIEW SIGHTINGS →</a>
+          </div>
+        </sc-if>
+        <sc-if value="{{ qsArmed }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;gap:8px">
+            <button onClick="{{ qsSave }}" style="flex:1;height:36px;border:none;background:#FA0A1A;color:#FBF5F5;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)" style-hover="background:#ff2a38" style-active="background:#B00012">SAVE AS SUBJECT</button>
+            <button onClick="{{ qsDiscard }}" style="height:36px;padding:0 14px;border:1px solid #383840;background:transparent;color:#D0D0E0;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer" style-hover="border-color:#D0D0E0">DISCARD</button>
+          </div>
+        </sc-if>
+        <div style="position:absolute;left:0;top:0;width:14px;height:14px;border-left:1px solid #FA0A1A;border-top:1px solid #FA0A1A"></div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// UNCHECKED ALERTS · {{ openAlertCount }}</span></div>
+        <sc-if value="{{ hasOpenAlerts }}" hint-placeholder-val="{{ true }}">
+          <div style="position:relative;padding-bottom:12px">
+            <button onClick="{{ openAlert }}" style="position:relative;z-index:2;width:100%;text-align:left;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #F5A524;background:#1A160E;cursor:pointer;color:#D0D0E0;animation:{{ aPulse }}" style-hover="background:#221C10">
+              <span style="position:relative;width:44px;height:44px;background:#282830;overflow:hidden"><span style="position:absolute;left:30%;top:18%;width:40%;height:40%;border-radius:50%;background:#6A6A78"></span><span style="position:absolute;left:12%;top:62%;width:76%;height:50%;border-radius:50% 50% 0 0;background:#454550"></span></span>
+              <span style="display:flex;flex-direction:column;gap:3px;min-width:0">
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;color:#F5A524">⚠ CANDIDATE MATCH — UNVERIFIED</span>
+                <span style="font-size:13px;font-weight:600">SUB-0007 · Test Subject A</span>
+                <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">ALT-0142 · CAM-01 · 20:41:12</span>
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:18px;color:#F5A524">0.52</span>
+            </button>
+            <div style="position:absolute;left:8px;right:8px;bottom:6px;height:20px;border:1px solid rgba(245,165,36,.5);background:#141210;z-index:1"></div>
+            <div style="position:absolute;left:16px;right:16px;bottom:0;height:20px;border:1px solid rgba(245,165,36,.3);background:#100F0D"></div>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">+1 more · ALT-0143 · LAPTOP-CAM · 0.38 · NEAR THRESHOLD</div>
+        </sc-if>
+        <sc-if value="{{ noOpenAlerts }}" hint-placeholder-val="{{ false }}">
+          <div style="padding:14px;border:1px solid #282830;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">✓ All alerts reviewed. Cameras still watching.</div>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sWatchGrid }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="04 Watchlist" style="display:flex;flex-direction:column;gap:18px;padding:24px;max-width:1400px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// WATCHLIST</span><span style="font-family:Michroma,sans-serif;font-size:24px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">{{ wlCount }} SUBJECTS</span></div>
+      <button onClick="{{ goAdd }}" style="height:40px;padding:0 18px;border:none;background:#FA0A1A;color:#FBF5F5;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:0 0 18px rgba(250,10,26,.4)" style-hover="background:#ff2a38">＋ ADD SUBJECT</button>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <input value="{{ wlQuery }}" onChange="{{ setWlQuery }}" placeholder="Search name, alias, ID or tag" style="flex:1;min-width:240px;max-width:420px;height:38px;padding:0 12px;background:#181820;border:1px solid #383840;outline:none;font-size:13px" style-focus="border-color:#FA0A1A">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <sc-for list="{{ wlFilters }}" as="fl" hint-placeholder-count="4">
+          <button onClick="{{ fl.pick }}" style="height:32px;padding:0 12px;border:1px solid {{ fl.border }};background:{{ fl.bg }};color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.06em;cursor:pointer">{{ fl.label }}</button>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px">
+      <sc-for list="{{ wlList }}" as="s" hint-placeholder-count="7">
+        <button onClick="{{ s.open }}" style="text-align:left;display:flex;flex-direction:column;border:1px solid #282830;background:rgba(24,24,32,.8);padding:0;cursor:pointer;color:#D0D0E0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)" style-hover="border-color:#8A8A98;background:#202028">
+          <div style="position:relative;width:100%;aspect-ratio:4/3;background:repeating-linear-gradient(135deg,#1C1C24 0 8px,#18181F 8px 16px);overflow:hidden">
+            <div style="position:absolute;left:36%;top:18%;width:28%;aspect-ratio:1;border-radius:50%;background:{{ s.head }}"></div>
+            <div style="position:absolute;left:20%;top:58%;width:60%;height:50%;border-radius:50% 50% 0 0;background:{{ s.body }}"></div>
+            <span style="position:absolute;left:8px;top:8px;padding:2px 7px;background:rgba(2,3,7,.8);border:1px solid {{ s.ring }};color:{{ s.stColor }};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em">{{ s.stLong }}</span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><span style="font-weight:600;font-size:14px">{{ s.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ s.id }}</span></div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ s.tags }}" as="tg" hint-placeholder-count="2"><span style="padding:1px 7px;border:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ tg }}</span></sc-for></div>
+            <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98;padding-top:8px;border-top:1px solid #282830"><span>LAST SEEN <b style="color:#D0D0E0;font-weight:500">{{ s.seen }}</b></span><span>ALERTS <b style="color:#D0D0E0;font-weight:500">{{ s.alerts }}</b></span></div>
+          </div>
+        </button>
+      </sc-for>
+    </div>
+    <sc-if value="{{ wlEmpty }}" hint-placeholder-val="{{ false }}">
+      <div style="padding:40px;border:1px dashed #383840;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A8A98">No subjects match “{{ wlQuery }}”.</div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sProfile }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="04b Subject Profile" style="display:flex;flex-direction:column;gap:18px;padding:24px;max-width:1300px">
+    <a onClick="{{ backToWatchlist }}" style="font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer;color:#8A8A98">← WATCHLIST</a>
+    <div style="display:grid;grid-template-columns:320px minmax(0,1fr);gap:20px">
+      <div style="display:flex;flex-direction:column;gap:14px;padding:16px;background:rgba(24,24,32,.8);border:1px solid #282830;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// SUBJECT PROFILE</span>
+        <div style="position:relative;aspect-ratio:4/5;background:repeating-linear-gradient(135deg,#1C1C24 0 8px,#18181F 8px 16px);overflow:hidden;border:1px solid #383840">
+          <div style="position:absolute;left:34%;top:16%;width:32%;aspect-ratio:1;border-radius:50%;background:{{ prof.head }}"></div>
+          <div style="position:absolute;left:16%;top:52%;width:68%;height:55%;border-radius:50% 50% 0 0;background:{{ prof.body }}"></div>
+          <span style="position:absolute;left:8px;bottom:8px;padding:2px 7px;background:rgba(2,3,7,.8);font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">REFERENCE PHOTO 1 / 1</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px"><span style="font-family:Michroma,sans-serif;font-size:18px;letter-spacing:.06em">{{ prof.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#8A8A98">{{ prof.id }} · alias {{ prof.alias }}</span></div>
+        <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px"><span style="color:#8A8A98">Added by</span><span style="font-family:'JetBrains Mono',monospace">{{ prof.by }}</span><span style="color:#8A8A98">Added</span><span style="font-family:'JetBrains Mono',monospace">{{ prof.added }}</span><span style="color:#8A8A98">Status</span><span style="color:{{ prof.stColor }};font-family:'JetBrains Mono',monospace">{{ prof.stLong }}</span></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap"><sc-for list="{{ prof.tags }}" as="tg" hint-placeholder-count="2"><span style="padding:1px 7px;border:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ tg }}</span></sc-for></div>
+        <div style="padding:10px;background:#0A0B10;border-left:2px solid #383840;font-size:12px;line-height:1.5;color:#D0D0E0">{{ prof.note }}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+          <div style="padding:14px;border:1px solid #282830;background:rgba(24,24,32,.7)"><div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;color:#8A8A98">✓ CONFIRMED</div><div style="font-family:'JetBrains Mono',monospace;font-size:28px;color:#22C55E;margin-top:6px">{{ prof.conf }}</div></div>
+          <div style="padding:14px;border:1px solid #282830;background:rgba(24,24,32,.7)"><div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;color:#8A8A98">✕ REJECTED</div><div style="font-family:'JetBrains Mono',monospace;font-size:28px;color:#8A8A98;margin-top:6px">{{ prof.rej }}</div></div>
+          <div style="padding:14px;border:1px solid #282830;background:rgba(24,24,32,.7)"><div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;color:#8A8A98">◇ UNVERIFIED</div><div style="font-family:'JetBrains Mono',monospace;font-size:28px;color:#F5A524;margin-top:6px">{{ prof.unv }}</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0;padding:16px;background:rgba(24,24,32,.7);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98;margin-bottom:12px">// ALERT HISTORY</span>
+          <sc-for list="{{ prof.history }}" as="h" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:18px 64px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #282830">
+              <span style="width:10px;height:10px;border:1.5px solid {{ h.color }};transform:rotate(45deg);margin-left:4px"></span>
+              <span style="position:relative;width:64px;height:48px;background:#202028;overflow:hidden"><span style="position:absolute;left:36%;top:16%;width:28%;height:38%;border-radius:50%;background:#55555F"></span><span style="position:absolute;left:20%;top:58%;width:60%;height:50%;border-radius:50% 50% 0 0;background:#3A3A44"></span></span>
+              <span style="display:flex;flex-direction:column;gap:3px;min-width:0"><span style="font-family:'JetBrains Mono',monospace;font-size:12px">{{ h.id }} · {{ h.cam }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">{{ h.t }} · similarity {{ h.sim }}</span></span>
+              <span style="padding:2px 8px;border:1px solid {{ h.color }};color:{{ h.color }};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.08em">{{ h.stTxt }}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sAdd }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="05 Add Subject" style="display:flex;flex-direction:column;gap:22px;padding:24px;max-width:1100px;margin:0 auto">
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// ADD SUBJECT</span><span style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">ENROL FROM ONE PHOTO</span></div>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px">
+      <sc-for list="{{ steps }}" as="st" hint-placeholder-count="5">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="height:3px;background:{{ st.bar }};box-shadow:{{ st.glow }}"></div>
+          <div style="display:flex;gap:8px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.08em;color:{{ st.color }}"><span>{{ st.n }}</span><span>{{ st.label }}</span></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="position:relative;min-height:440px;padding:24px;background:rgba(24,24,32,.75);border:1px solid #282830;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))">
+      <sc-if value="{{ add1 }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:stretch">
+          <div onClick="{{ addPickSample }}" style="min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1px dashed #8A8A98;cursor:pointer;background:rgba(2,3,7,.4)" style-hover="border-color:#FA0A1A;background:rgba(250,10,26,.05)">
+            <div style="width:56px;height:56px;border-radius:50%;border:1px solid #FA0A1A;display:flex;align-items:center;justify-content:center;font-size:24px;color:#FA0A1A;box-shadow:0 0 16px rgba(250,10,26,.35)">+</div>
+            <div style="font-family:Michroma,sans-serif;font-size:14px;letter-spacing:.12em">DROP ONE PHOTO</div>
+            <div style="font-size:12px;color:#8A8A98">Front-facing, one person, face at least 120 px wide</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="font-size:13px;line-height:1.6;color:#D0D0E0">SPYDER needs <b>just one photo</b>. It generates variations of the face internally, so extra photos are optional.</div>
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #383840;cursor:pointer">
+              <span style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13px">Add more photos</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#F5A524;letter-spacing:.1em">EXPERIMENTAL</span></span>
+              <span onClick="{{ toggleMulti }}" style="position:relative;width:40px;height:22px;background:{{ multiBg }};border:1px solid #383840"><span style="position:absolute;top:2px;left:{{ multiKnob }};width:16px;height:16px;background:#D0D0E0;transition:left .2s"></span></span>
+            </label>
+            <div style="margin-top:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98;line-height:1.6">Only enrol consenting volunteers for this evaluation. Photos stay on this device.</div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ add2 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;align-items:start">
+          <div style="position:relative;aspect-ratio:4/5;background:repeating-linear-gradient(135deg,#1C1C24 0 8px,#18181F 8px 16px);overflow:hidden;border:1px solid #383840">
+            <div style="position:absolute;left:32%;top:14%;width:36%;aspect-ratio:1;border-radius:50%;background:#6A6A78"></div>
+            <div style="position:absolute;left:14%;top:54%;width:72%;height:55%;border-radius:50% 50% 0 0;background:#454550"></div>
+            <div style="position:absolute;left:27%;top:9%;width:46%;height:38%;border:1.5px solid #FA0A1A;box-shadow:0 0 14px rgba(250,10,26,.45);animation:{{ aReticle }}">
+              <span style="position:absolute;left:-1px;bottom:100%;padding:1px 5px;background:#FA0A1A;color:#FBF5F5;font-family:'JetBrains Mono',monospace;font-size:9px">FACE 1</span>
+            </div>
+            <sc-for list="{{ landmarks }}" as="lm" hint-placeholder-count="5"><span style="position:absolute;left:{{ lm.x }}%;top:{{ lm.y }}%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#FBF5F5;box-shadow:0 0 6px #FA0A1A"></span></sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <div style="display:flex;align-items:center;gap:10px"><span style="font-family:Michroma,sans-serif;font-size:16px;letter-spacing:.08em">1 FACE FOUND</span><span style="padding:3px 9px;border:1px solid #22C55E;color:#22C55E;font-family:'JetBrains Mono',monospace;font-size:11px">✓ QUALITY 86% · GOOD</span></div>
+            <sc-for list="{{ qualityRows }}" as="q" hint-placeholder-count="4">
+              <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 44px;gap:12px;align-items:center;font-family:'JetBrains Mono',monospace;font-size:11px">
+                <span style="color:#8A8A98">{{ q.label }}</span>
+                <div style="height:4px;background:#282830"><div style="height:100%;width:{{ q.v }}%;background:{{ q.color }}"></div></div>
+                <span style="text-align:right">{{ q.v }}%</span>
+              </div>
+            </sc-for>
+            <div style="padding:10px 12px;border:1px solid #383840;font-size:12px;color:#8A8A98;line-height:1.5">If quality drops below <b style="color:#D0D0E0">{{ minQ }}%</b> you'll see <span style="color:#F5A524">⚠ POOR PHOTO</span> here and matches will be less reliable.</div>
+          </div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ add3 }}" hint-placeholder-val="{{ false }}">
+        <div style="position:relative;height:400px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+          <img src="assets/spyder-mark.png" alt="" style="position:absolute;left:50%;top:50%;width:260px;height:260px;transform:translate(-50%,-50%);opacity:{{ lensOpacity }};transition:opacity .8s;filter:drop-shadow(0 0 24px rgba(250,10,26,.4))">
+          <sc-for list="{{ variants }}" as="v" hint-placeholder-count="5">
+            <div style="position:absolute;left:50%;top:44%;width:110px;height:136px;margin:-68px 0 0 -55px;background:#202028;border:1px solid #8A8A98;overflow:hidden;transform:{{ v.tf }};opacity:{{ v.op }};filter:{{ v.filter }};transition:transform 1s cubic-bezier(.6,0,.2,1),opacity .8s,filter .8s">
+              <div style="position:absolute;left:30%;top:16%;width:40%;aspect-ratio:1;border-radius:50%;background:#6A6A78"></div>
+              <div style="position:absolute;left:12%;top:58%;width:76%;height:50%;border-radius:50% 50% 0 0;background:#454550"></div>
+              <span style="position:absolute;left:0;right:0;bottom:0;padding:3px;background:rgba(2,3,7,.85);font-family:'JetBrains Mono',monospace;font-size:9px;text-align:center;letter-spacing:.1em">{{ v.label }}</span>
+            </div>
+          </sc-for>
+          <div style="position:absolute;left:49%;top:56.5%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#FBF5F5;box-shadow:0 0 18px 8px rgba(250,10,26,.8),0 0 50px 20px rgba(250,10,26,.35);opacity:{{ pointOpacity }};transition:opacity .6s .4s"></div>
+          <div style="position:absolute;left:0;right:0;bottom:0;text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:#D0D0E0;letter-spacing:.06em">{{ fanCaption }}</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ add4 }}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:760px">
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">NAME</span><input value="{{ form.name }}" onChange="{{ setName }}" style="height:40px;padding:0 12px;background:#282830;border:1px solid #383840;outline:none" style-focus="border-color:#FA0A1A"></label>
+          <label style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">ALIAS (OPTIONAL)</span><input value="{{ form.alias }}" onChange="{{ setAlias }}" placeholder="e.g. Volunteer H" style="height:40px;padding:0 12px;background:#282830;border:1px solid #383840;outline:none" style-focus="border-color:#FA0A1A"></label>
+          <label style="grid-column:1 / 3;display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">NOTES</span><textarea value="{{ form.notes }}" onChange="{{ setNotes }}" rows="3" placeholder="Consent status, context for operators" style="padding:10px 12px;background:#282830;border:1px solid #383840;outline:none;resize:vertical" style-focus="border-color:#FA0A1A"></textarea></label>
+          <label style="grid-column:1 / 3;display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">TAGS (COMMA SEPARATED)</span><input value="{{ form.tags }}" onChange="{{ setTags }}" style="height:40px;padding:0 12px;background:#282830;border:1px solid #383840;outline:none;font-family:'JetBrains Mono',monospace;font-size:13px" style-focus="border-color:#FA0A1A"></label>
+          <div style="grid-column:1 / 3;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">Will be added as <b style="color:#D0D0E0">SUB-0008</b> by {{ operator }} · logged</div>
+        </div>
+      </sc-if>
+      <sc-if value="{{ add5 }}" hint-placeholder-val="{{ false }}">
+        <div style="min-height:390px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center">
+          <div style="position:relative;width:150px;height:150px"><img src="assets/spyder-mark.png" alt="" style="width:100%;height:100%;filter:drop-shadow(0 0 22px rgba(250,10,26,.55))"></div>
+          <div style="font-family:Michroma,sans-serif;font-size:28px;letter-spacing:.16em;color:#D0D0E0;text-shadow:0 0 22px rgba(208,208,224,.4)">SUBJECT ARMED</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:#D0D0E0">SUB-0008 · {{ form.name }}</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">Now watching CAM-01 and LAPTOP-CAM · any sighting arrives as CANDIDATE MATCH — UNVERIFIED</div>
+          <div style="display:flex;gap:10px;margin-top:8px">
+            <button onClick="{{ goCommand }}" style="height:38px;padding:0 16px;border:1px solid #383840;background:transparent;color:#D0D0E0;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer" style-hover="border-color:#D0D0E0">COMMAND CENTRE</button>
+            <button onClick="{{ addSearchNow }}" style="height:38px;padding:0 16px;border:1px solid #FA0A1A;background:rgba(250,10,26,.12);color:#FBF5F5;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer" style-hover="background:rgba(250,10,26,.25)">SEARCH RECORDINGS</button>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+    <sc-if value="{{ addNav }}" hint-placeholder-val="{{ true }}">
+      <div style="display:flex;justify-content:space-between">
+        <button onClick="{{ addBack }}" style="height:40px;padding:0 18px;border:1px solid #383840;background:transparent;color:{{ backColor }};font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer">← BACK</button>
+        <button onClick="{{ addNext }}" style="height:40px;padding:0 22px;border:none;background:#FA0A1A;color:#FBF5F5;font-family:Michroma,sans-serif;font-size:10px;letter-spacing:.12em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:0 0 18px rgba(250,10,26,.4)" style-hover="background:#ff2a38" style-active="background:#B00012">{{ nextLabel }}</button>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sSearch }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="06 Search Recordings" style="display:flex;flex-direction:column;gap:18px;padding:24px;max-width:1300px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px">
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// SEARCH RECORDINGS</span><span style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">{{ srTitle }}</span></div>
+      <sc-if value="{{ srNotSetup }}" hint-placeholder-val="{{ false }}"><button onClick="{{ srReset }}" style="height:36px;padding:0 14px;border:1px solid #383840;background:transparent;color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer" style-hover="border-color:#D0D0E0">↺ NEW SEARCH</button></sc-if>
+    </div>
+
+    <sc-if value="{{ srSetup }}" hint-placeholder-val="{{ true }}">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px">
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">01 // PICK SUBJECT</span>
+          <div style="display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto">
+            <sc-for list="{{ srSubjects }}" as="s" hint-placeholder-count="5">
+              <button onClick="{{ s.pick }}" style="display:flex;align-items:center;gap:12px;padding:8px;border:1px solid {{ s.border }};background:{{ s.bg }};cursor:pointer;color:#D0D0E0;text-align:left">
+                <span style="position:relative;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#282830;flex:none"><span style="position:absolute;left:31%;top:18%;width:38%;height:38%;border-radius:50%;background:{{ s.head }}"></span><span style="position:absolute;left:14%;top:62%;width:72%;height:50%;border-radius:50% 50% 0 0;background:{{ s.body }}"></span></span>
+                <span style="flex:1;font-size:13px">{{ s.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ s.id }}</span>
+              </button>
+            </sc-for>
+          </div>
+          <div style="padding:12px;border:1px dashed #383840;font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98;text-align:center">…or drop a photo here to search without saving</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">02 // CHOOSE RECORDINGS</span>
+          <sc-for list="{{ srRecList }}" as="r" hint-placeholder-count="3">
+            <label style="display:grid;grid-template-columns:auto 72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border:1px solid #282830;cursor:pointer">
+              <input type="checkbox" checked="{{ r.on }}" onChange="{{ r.toggle }}" style="accent-color:#FA0A1A;width:16px;height:16px">
+              <span style="height:42px;background:repeating-linear-gradient(135deg,#202028 0 6px,#1A1A21 6px 12px);border:1px solid #383840"></span>
+              <span style="display:flex;flex-direction:column;gap:3px"><span style="font-size:13px">{{ r.name }}</span><span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">{{ r.id }} · {{ r.cam }}</span></span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">{{ r.dur }}</span>
+            </label>
+          </sc-for>
+          <button onClick="{{ srStart }}" style="height:42px;margin-top:auto;border:none;background:#FA0A1A;color:#FBF5F5;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.14em;cursor:pointer;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:0 0 18px rgba(250,10,26,.4)" style-hover="background:#ff2a38">START SEARCH · {{ srRecCount }} VIDEO(S)</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ srProcessing }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px">
+        <div style="position:relative;aspect-ratio:16/9;background:repeating-linear-gradient(135deg,#14141B 0 10px,#111117 10px 20px);border:1px solid #383840;overflow:hidden">
+          <div style="position:absolute;left:30%;bottom:0;width:14%;height:70%;display:flex;flex-direction:column;align-items:center"><div style="position:relative;width:44%;aspect-ratio:1;border-radius:50%;background:#55555F"><div style="position:absolute;inset:-18%;border:1px solid #D0D0E0"></div></div><div style="flex:1;width:100%;margin-top:8%;border-radius:45% 45% 0 0/28% 28% 0 0;background:#33333C"></div></div>
+          <div style="position:absolute;left:62%;bottom:0;width:9%;height:46%;display:flex;flex-direction:column;align-items:center;opacity:.4"><div style="position:relative;width:44%;aspect-ratio:1;border-radius:50%;background:#55555F"><div style="position:absolute;inset:-18%;border:1px dashed #8A8A98"></div></div><div style="flex:1;width:100%;margin-top:8%;border-radius:45% 45% 0 0/28% 28% 0 0;background:#33333C"></div></div>
+          <div style="position:absolute;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#FA0A1A,transparent);box-shadow:0 0 12px #FA0A1A;animation:{{ aScan }}"></div>
+          <div style="position:absolute;left:10px;top:10px;font-family:'JetBrains Mono',monospace;font-size:11px;padding:2px 7px;background:rgba(2,3,7,.8)">{{ srCurName }} · frame {{ srFrame }}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px;padding:18px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// PROCESSING</span><span style="font-family:'JetBrains Mono',monospace;font-size:28px">{{ srProg }}%</span></div>
+          <div style="height:6px;background:#282830"><div style="height:100%;width:{{ srProg }}%;background:#FA0A1A;box-shadow:0 0 10px #FA0A1A"></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-family:'JetBrains Mono',monospace">
+            <div style="padding:10px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">FACES FOUND</div><div style="font-size:20px;margin-top:4px">{{ srFound }}</div></div>
+            <div style="padding:10px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">TOO UNCLEAR</div><div style="font-size:20px;margin-top:4px;color:#8A8A98">{{ srUnclear }}</div></div>
+            <div style="padding:10px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">TIME REMAINING</div><div style="font-size:20px;margin-top:4px">{{ srEta }}</div></div>
+            <div style="padding:10px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">SUBJECT</div><div style="font-size:14px;margin-top:8px">{{ srSubjId }}</div></div>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ srResultsMatch }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:11px"><span style="letter-spacing:.16em;color:#8A8A98">// VIDEO TIMELINE · CORRIDOR · 18 OCT</span><span style="color:#8A8A98">00:00 → 42:10</span></div>
+          <div style="position:relative;height:56px;background:#0A0B10;border:1px solid #282830">
+            <div style="position:absolute;left:0;right:0;bottom:0;height:100%;display:flex;align-items:flex-end;gap:2px;padding:0 2px;opacity:.6"><sc-for list="{{ density }}" as="d" hint-placeholder-count="60"><span style="flex:1;height:{{ d }}%;background:#383840"></span></sc-for></div>
+            <sc-for list="{{ sightings }}" as="m" hint-placeholder-count="3">
+              <div style="position:absolute;left:{{ m.pos }}%;top:-6px;bottom:-6px;width:2px;background:#F5A524;box-shadow:0 0 8px #F5A524"><span style="position:absolute;left:4px;top:-2px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#F5A524;white-space:nowrap">#{{ m.rank }} {{ m.sim }}</span></div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:grid;grid-template-columns:40px 120px minmax(0,1.4fr) 90px 110px minmax(0,1fr) 120px;gap:16px;padding:0 14px;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;color:#8A8A98"><span>RANK</span><span>FACE</span><span>SIMILARITY · THRESHOLD {{ thresholdTxt }}</span><span>CLARITY</span><span>TIME</span><span>CAMERA</span><span>STATUS</span></div>
+          <sc-for list="{{ sightings }}" as="m" hint-placeholder-count="3">
+            <div style="display:grid;grid-template-columns:40px 120px minmax(0,1.4fr) 90px 110px minmax(0,1fr) 120px;gap:16px;align-items:center;padding:12px 14px;background:rgba(24,24,32,.75);border:1px solid #282830" style-hover="border-color:#F5A524">
+              <span style="font-family:Michroma,sans-serif;font-size:18px;color:#8A8A98">{{ m.rank }}</span>
+              <span style="position:relative;height:68px;background:#202028;overflow:hidden;border:1px solid #383840"><span style="position:absolute;left:36%;top:14%;width:28%;height:40%;border-radius:50%;background:#5C5C68;opacity:{{ m.op }}"></span><span style="position:absolute;left:18%;top:60%;width:64%;height:50%;border-radius:50% 50% 0 0;background:#3A3A44"></span></span>
+              <span style="display:flex;flex-direction:column;gap:6px"><span style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:13px"><b style="font-weight:500;color:#F5A524">{{ m.sim }}</b><span style="font-size:10px;color:#8A8A98;letter-spacing:.08em">{{ m.band }}</span></span><span style="position:relative;height:5px;background:#282830"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ m.simPct }}%;background:#F5A524"></span><span style="position:absolute;left:{{ thrPct100 }}%;top:-4px;bottom:-4px;width:2px;background:#FA0A1A"></span></span></span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px">{{ m.clar }}</span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:13px">{{ m.time }}</span>
+              <span style="font-size:13px">{{ m.cam }}</span>
+              <span style="padding:2px 6px;border:1px solid #F5A524;color:#F5A524;font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:.06em;text-align:center">◇ UNVERIFIED</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ srResultsNone }}" hint-placeholder-val="{{ false }}">
+      <div style="position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:32px;align-items:center;padding:40px;background:rgba(24,24,32,.6);border:1px solid #6B7280;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:18px">
+          <div style="position:relative;width:140px;height:140px;border-radius:50%;border:1px solid #6B7280;display:flex;align-items:center;justify-content:center">
+            <div style="position:absolute;inset:18px;border-radius:50%;border:1px dashed #383840"></div>
+            <div style="position:absolute;left:50%;top:-10px;bottom:-10px;width:1px;background:#383840"></div><div style="position:absolute;top:50%;left:-10px;right:-10px;height:1px;background:#383840"></div>
+            <span style="font-family:Michroma,sans-serif;font-size:28px;color:#8A8A98">0</span>
+          </div>
+          <div style="font-family:Michroma,sans-serif;font-size:24px;letter-spacing:.16em;color:#D0D0E0;text-shadow:0 0 18px rgba(208,208,224,.3)">NO MATCH FOUND</div>
+          <div style="font-size:13px;color:#8A8A98;text-align:center;max-width:320px;line-height:1.5">No face in the selected recordings scored above the match threshold. This is a result, not an error.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-family:'JetBrains Mono',monospace">
+            <div style="padding:12px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">FACES CHECKED</div><div style="font-size:22px;margin-top:6px">{{ srFacesTotal }}</div></div>
+            <div style="padding:12px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">CLOSEST</div><div style="font-size:22px;margin-top:6px">0.31</div></div>
+            <div style="padding:12px;border:1px solid #282830"><div style="font-size:10px;color:#8A8A98;letter-spacing:.1em">THRESHOLD</div><div style="font-size:22px;margin-top:6px;color:#FA0A1A">{{ thresholdTxt }}</div></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;color:#8A8A98">CLOSEST SIMILARITY VS THRESHOLD</div>
+            <div style="position:relative;height:28px;background:#0A0B10;border:1px solid #282830">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:31%;background:repeating-linear-gradient(90deg,#6B7280 0 3px,transparent 3px 5px)"></div>
+              <div style="position:absolute;left:{{ thrPct100 }}%;top:-6px;bottom:-6px;width:2px;background:#FA0A1A;box-shadow:0 0 8px #FA0A1A"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98"><span>0.00</span><span>closest 0.31 · gap {{ gapTxt }}</span><span>1.00</span></div>
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">Searched: {{ srRecNames }} · {{ srUnclearTotal }} faces too unclear to use</div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sCams }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="07 Cameras" style="display:flex;flex-direction:column;gap:20px;padding:24px;max-width:1300px">
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// CAMERAS &amp; SOURCES</span><span style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">{{ camsOnlineTxt }}</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">
+      <sc-for list="{{ allCams }}" as="c" hint-placeholder-count="4">
+        <div style="display:flex;flex-direction:column;gap:12px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:'JetBrains Mono',monospace;font-size:13px">{{ c.name }}</span><span style="display:flex;align-items:center;gap:5px;padding:2px 7px;border:1px solid {{ c.badgeBorder }};color:{{ c.badgeColor }};font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em">{{ c.badge }}</span></div>
+          <div style="height:120px;background:repeating-linear-gradient(135deg,#1C1C24 0 8px,#18181F 8px 16px);border:1px solid #282830;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98;letter-spacing:.1em">{{ c.preview }}</div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12px"><span style="color:#8A8A98">Source</span><span>{{ c.kind }}</span><span style="color:#8A8A98">Connection</span><span style="color:{{ c.connColor }};font-family:'JetBrains Mono',monospace">{{ c.conn }}</span><span style="color:#8A8A98">Resolution</span><span style="font-family:'JetBrains Mono',monospace">{{ c.res }}</span></div>
+          <button onClick="{{ c.reconnect }}" style="height:32px;border:1px solid #383840;background:#202028;color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.1em;cursor:pointer" style-hover="border-color:#D0D0E0">↻ RECONNECT</button>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// ADD SOURCE</span>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+        <button onClick="{{ addVideoSrc }}" style="text-align:left;display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid #383840;background:#181820;color:#D0D0E0;cursor:pointer" style-hover="border-color:#FA0A1A"><span style="font-family:Michroma,sans-serif;font-size:13px;letter-spacing:.08em">▶ RECORDED VIDEO</span><span style="font-size:12px;color:#8A8A98;line-height:1.5">MP4 or MOV file. Plays on the wall as REPLAY.</span></button>
+        <button onClick="{{ addLaptopSrc }}" style="text-align:left;display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid #383840;background:#181820;color:#D0D0E0;cursor:pointer" style-hover="border-color:#FA0A1A"><span style="font-family:Michroma,sans-serif;font-size:13px;letter-spacing:.08em">● LAPTOP CAMERA</span><span style="font-size:12px;color:#8A8A98;line-height:1.5">Built-in webcam. Shown as LIVE.</span></button>
+        <div style="display:flex;flex-direction:column;gap:8px;padding:18px;border:1px dashed #282830;color:#8A8A98"><span style="display:flex;justify-content:space-between;align-items:center"><span style="font-family:Michroma,sans-serif;font-size:13px;letter-spacing:.08em">◇ NETWORK CAMERA</span><span style="padding:1px 6px;border:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.1em">COMING SOON</span></span><span style="font-size:12px;line-height:1.5">Android phone (IP Webcam) or RTSP CCTV.</span></div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sSettings }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="08 Settings" style="display:flex;flex-direction:column;gap:20px;padding:24px;max-width:1300px">
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// SETTINGS &amp; CALIBRATION</span><span style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">CALIBRATION</span></div>
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// RECOGNITION MODEL</span>
+          <sc-for list="{{ models }}" as="m" hint-placeholder-count="3">
+            <button onClick="{{ m.pick }}" style="display:flex;align-items:center;gap:12px;padding:12px;border:1px solid {{ m.border }};background:{{ m.bg }};color:#D0D0E0;cursor:pointer;text-align:left">
+              <span style="width:14px;height:14px;border-radius:50%;border:1px solid {{ m.border }};display:flex;align-items:center;justify-content:center;flex:none"><span style="width:6px;height:6px;border-radius:50%;background:{{ m.dot }}"></span></span>
+              <span style="display:flex;flex-direction:column;gap:2px"><span style="font-family:Michroma,sans-serif;font-size:12px;letter-spacing:.08em">{{ m.name }}</span><span style="font-size:12px;color:#8A8A98">{{ m.desc }}</span></span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// TARGET FALSE-ALARM RATE</span>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #383840">
+            <sc-for list="{{ fars }}" as="f" hint-placeholder-count="3">
+              <button onClick="{{ f.pick }}" style="height:38px;border:none;border-right:1px solid #383840;background:{{ f.bg }};color:{{ f.color }};font-family:'JetBrains Mono',monospace;font-size:12px;cursor:pointer">{{ f.label }}</button>
+            </sc-for>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0A0B10;border:1px solid #282830"><span style="font-size:12px;color:#8A8A98">Resulting match threshold <span style="font-family:'JetBrains Mono',monospace;font-size:10px">(read-only)</span></span><span style="font-family:'JetBrains Mono',monospace;font-size:20px;color:#FA0A1A">{{ thresholdTxt }}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:16px;background:rgba(24,24,32,.75);border:1px solid #282830">
+          <div style="display:flex;justify-content:space-between"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// MINIMUM FACE QUALITY</span><span style="font-family:'JetBrains Mono',monospace;font-size:13px">{{ minQ }}%</span></div>
+          <input type="range" min="0" max="100" value="{{ minQ }}" onChange="{{ setMinQ }}">
+          <div style="font-size:12px;color:#8A8A98;line-height:1.5">Faces below this are tagged LOW QUALITY and never trigger alerts.</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px;padding:18px;background:rgba(24,24,32,.75);border:1px solid #282830">
+        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// HOW SIMILAR STRANGERS SCORE</span>
+        <div style="position:relative;height:300px;margin-top:20px;border-left:1px solid #383840;border-bottom:1px solid #383840">
+          <div style="position:absolute;inset:0;display:flex;align-items:flex-end;gap:2px;padding:0 2px">
+            <sc-for list="{{ hist }}" as="b" hint-placeholder-count="28"><span style="flex:1;height:{{ b.h }}%;background:{{ b.c }}"></span></sc-for>
+          </div>
+          <div style="position:absolute;left:{{ thrPctHist }}%;top:-20px;bottom:0;width:2px;background:#FA0A1A;box-shadow:0 0 10px #FA0A1A"><span style="position:absolute;left:6px;top:0;font-family:'JetBrains Mono',monospace;font-size:11px;color:#FA0A1A;white-space:nowrap">THRESHOLD {{ thresholdTxt }}</span></div>
+          <div style="position:absolute;left:88.6%;top:30px;bottom:0;width:0;border-left:1px dashed #F5A524"><span style="position:absolute;right:6px;top:0;font-family:'JetBrains Mono',monospace;font-size:10px;color:#F5A524;white-space:nowrap">ALT-0142 · 0.52</span></div>
+        </div>
+        <div style="position:relative;height:14px;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98"><span style="position:absolute;left:0">−0.10</span><span style="position:absolute;left:28.57%;transform:translateX(-50%)">0.10</span><span style="position:absolute;left:57.14%;transform:translateX(-50%)">0.30</span><span style="position:absolute;left:85.71%;transform:translateX(-50%)">0.50</span><span style="position:absolute;right:0">0.60</span></div>
+        <div style="font-size:13px;line-height:1.6;color:#D0D0E0">Grey bars are similarity scores between faces of <b>different people</b>. Only the red tail sits above the line, which is about <b>{{ far }}</b> stranger comparisons. Raising the threshold means fewer false alarms but more missed sightings.</div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ sLog }}" hint-placeholder-val="{{ false }}">
+  <div data-screen-label="09 Activity Log" style="display:flex;flex-direction:column;gap:18px;padding:24px;max-width:1300px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap">
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;color:#8A8A98">// ACTIVITY LOG · READ-ONLY</span><span style="font-family:Michroma,sans-serif;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px rgba(208,208,224,.35)">{{ logCount }} ENTRIES</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <sc-for list="{{ logFilters }}" as="fl" hint-placeholder-count="6"><button onClick="{{ fl.pick }}" style="height:30px;padding:0 10px;border:1px solid {{ fl.border }};background:{{ fl.bg }};color:#D0D0E0;font-family:'JetBrains Mono',monospace;font-size:11px;cursor:pointer">{{ fl.label }}</button></sc-for>
+      </div>
+    </div>
+    <div style="border:1px solid #282830;background:rgba(10,11,16,.85)">
+      <div style="display:grid;grid-template-columns:110px 110px 130px minmax(0,1fr) minmax(0,1.6fr);gap:16px;padding:10px 16px;border-bottom:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98"><span>TIME</span><span>OPERATOR</span><span>ACTION</span><span>SUBJECT</span><span>OUTCOME</span></div>
+      <sc-for list="{{ logRows }}" as="r" hint-placeholder-count="10">
+        <div style="display:grid;grid-template-columns:110px 110px 130px minmax(0,1fr) minmax(0,1.6fr);gap:16px;padding:10px 16px;border-bottom:1px solid #181820;font-family:'JetBrains Mono',monospace;font-size:12px;align-items:center">
+          <span style="color:#8A8A98">{{ r.t }}</span><span>{{ r.op }}</span><span style="color:{{ r.color }}">{{ r.act }}</span><span>{{ r.subj }}</span><span style="color:#8A8A98">{{ r.out }}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">Entries cannot be edited or deleted.</div>
+  </div>
+  </sc-if>
+
+  </main>
+
+  <footer style="grid-column:1 / 3;display:flex;align-items:center;justify-content:center;gap:10px;background:#0A0B10;border-top:1px solid #282830;font-size:11px;color:#8A8A98;letter-spacing:.02em;padding:0 16px;text-align:center">
+    <span style="color:#F5A524">◇</span><span><i>SPYDER produces investigative leads only. All candidates require human verification.</i></span>
+  </footer>
+</div>
+
+<sc-if value="{{ alertOpen }}" hint-placeholder-val="{{ false }}">
+  <div onClick="{{ closeAlert }}" style="position:fixed;inset:0;background:rgba(2,3,7,.45);z-index:60"></div>
+  <svg style="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:61" fill="none">
+    <sc-for list="{{ webLines }}" as="l" hint-placeholder-count="0">
+      <path d="{{ l.d }}" pathLength="1" stroke="#F5A524" stroke-width="1" stroke-dasharray="1" stroke-dashoffset="{{ l.off }}" style="transition:stroke-dashoffset .9s ease;filter:drop-shadow(0 0 4px rgba(245,165,36,.8))"></path>
+    </sc-for>
+  </svg>
+  <div data-alert-modal="1" data-screen-label="03 Candidate Alert" style="position:fixed;top:58px;right:16px;bottom:40px;width:min(760px,calc(100vw - 120px));z-index:62;display:flex;flex-direction:column;background:#0C0D12;border:1px solid {{ alertColor }};animation:{{ alertAnim }};clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;background:{{ alertHeadBg }};border-bottom:1px solid {{ alertColor }}">
+      <span style="font-family:Michroma,sans-serif;font-size:15px;letter-spacing:.1em;color:{{ alertColor }}">{{ alertTitle }}</span>
+      <span style="display:flex;align-items:center;gap:14px"><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#D0D0E0">ALT-0142</span><button onClick="{{ closeAlert }}" style="width:28px;height:28px;border:1px solid #383840;background:transparent;color:#D0D0E0;cursor:pointer" style-hover="border-color:#D0D0E0">✕</button></span>
+    </div>
+    <div style="flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 230px;gap:14px;align-items:stretch">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">SUBJECT PHOTO</span>
+          <div style="position:relative;flex:1;min-height:170px;background:repeating-linear-gradient(135deg,#1C1C24 0 8px,#18181F 8px 16px);border:1px solid #383840;overflow:hidden">
+            <div style="position:absolute;left:32%;top:14%;width:36%;aspect-ratio:1;border-radius:50%;background:#6A6A78"></div><div style="position:absolute;left:14%;top:56%;width:72%;height:55%;border-radius:50% 50% 0 0;background:#454550"></div>
+            <span style="position:absolute;left:6px;bottom:6px;padding:1px 6px;background:rgba(2,3,7,.8);font-family:'JetBrains Mono',monospace;font-size:10px">SUB-0007</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">BEST CAPTURED FACE</span>
+          <div style="position:relative;flex:1;min-height:170px;background:#14141B;border:1px solid #383840;overflow:hidden">
+            <div style="position:absolute;left:30%;top:16%;width:40%;aspect-ratio:1;border-radius:50%;background:#55555F;filter:blur(.6px)"></div><div style="position:absolute;left:10%;top:60%;width:80%;height:55%;border-radius:50% 50% 0 0;background:#3A3A44"></div>
+            <div style="position:absolute;left:50%;top:36%;width:64%;aspect-ratio:1;margin-left:-32%;margin-top:-32%;border-radius:50%;border:1.5px solid #FA0A1A;box-shadow:0 0 12px rgba(250,10,26,.6);animation:{{ aReticle }}">
+              <div style="position:absolute;left:50%;top:-10px;height:14px;width:1.5px;background:#FA0A1A"></div><div style="position:absolute;left:50%;bottom:-10px;height:14px;width:1.5px;background:#FA0A1A"></div><div style="position:absolute;top:50%;left:-10px;width:14px;height:1.5px;background:#FA0A1A"></div><div style="position:absolute;top:50%;right:-10px;width:14px;height:1.5px;background:#FA0A1A"></div>
+            </div>
+            <span style="position:absolute;left:6px;bottom:6px;padding:1px 6px;background:rgba(2,3,7,.8);font-family:'JetBrains Mono',monospace;font-size:10px">CAM-01 · face #118</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;background:#0A0B10;border:1px solid #282830">
+          <span style="align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">SIMILARITY</span>
+          <svg viewBox="0 0 240 140" style="width:100%;height:auto">
+            <path d="M30 120 A90 90 0 0 1 210 120" stroke="#282830" stroke-width="12" fill="none"></path>
+            <path d="M30 120 A90 90 0 0 1 210 120" stroke="#F5A524" stroke-width="12" fill="none" pathLength="100" stroke-dasharray="{{ gaugeDash }}" style="filter:drop-shadow(0 0 6px rgba(245,165,36,.6))"></path>
+            <line x1="{{ thX1 }}" y1="{{ thY1 }}" x2="{{ thX2 }}" y2="{{ thY2 }}" stroke="#FA0A1A" stroke-width="3"></line>
+            <text x="{{ thTX }}" y="{{ thTY }}" fill="#FA0A1A" font-size="10" font-family="JetBrains Mono" text-anchor="end">{{ thresholdTxt }}</text>
+            <text x="120" y="108" fill="#D0D0E0" font-size="34" font-family="JetBrains Mono" text-anchor="middle">{{ simTxt }}</text>
+            <text x="30" y="136" fill="#8A8A98" font-size="9" font-family="JetBrains Mono" text-anchor="middle">0</text>
+            <text x="210" y="136" fill="#8A8A98" font-size="9" font-family="JetBrains Mono" text-anchor="middle">1</text>
+          </svg>
+          <span style="padding:2px 10px;border:1px solid #F5A524;color:#F5A524;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em">{{ simBand }}</span>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98;margin-top:2px">passed threshold {{ thresholdTxt }} by {{ simMargin }}</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">FULL FRAME · CAM-01 · CORRIDOR · 20:41:12</span>
+          <div style="position:relative;aspect-ratio:16/9;background:repeating-linear-gradient(135deg,#14141B 0 10px,#111117 10px 20px);border:1px solid #383840;overflow:hidden">
+            <div style="position:absolute;left:18%;bottom:0;width:16%;height:78%;display:flex;flex-direction:column;align-items:center"><div style="position:relative;width:44%;aspect-ratio:1;border-radius:50%;background:#55555F"></div><div style="flex:1;width:100%;margin-top:8%;border-radius:45% 45% 0 0/28% 28% 0 0;background:#33333C"></div><div style="position:absolute;inset:-6% -14% 0 -14%;border:1.5px solid #F5A524"><span style="position:absolute;left:-1px;bottom:100%;padding:1px 5px;background:#F5A524;color:#020307;font-family:'JetBrains Mono',monospace;font-size:9px;white-space:nowrap">#118 · CANDIDATE</span></div></div>
+            <div style="position:absolute;left:52%;bottom:0;width:12%;height:58%;display:flex;flex-direction:column;align-items:center;opacity:.6"><div style="width:44%;aspect-ratio:1;border-radius:50%;background:#55555F"></div><div style="flex:1;width:100%;margin-top:8%;border-radius:45% 45% 0 0/28% 28% 0 0;background:#33333C"></div></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">EVIDENCE</span>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:8px 14px;padding:12px;background:#0A0B10;border:1px solid #282830;font-size:12px">
+            <span style="color:#8A8A98">Similarity</span><span style="font-family:'JetBrains Mono',monospace">{{ simTxt }} / threshold {{ thresholdTxt }}</span>
+            <span style="color:#8A8A98">Face clarity</span><span style="font-family:'JetBrains Mono',monospace">71% · usable</span>
+            <span style="color:#8A8A98">Camera</span><span style="font-family:'JetBrains Mono',monospace">CAM-01 · Corridor</span>
+            <span style="color:#8A8A98">Time</span><span style="font-family:'JetBrains Mono',monospace">18 Oct 2026 · 20:41:12</span>
+            <span style="color:#8A8A98">In view</span><span style="font-family:'JetBrains Mono',monospace">4.6 s</span>
+            <span style="color:#8A8A98">Model</span><span style="font-family:'JetBrains Mono',monospace">{{ model }} · {{ far }}</span>
+          </div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98;line-height:1.5">One alert per appearance · best face updated 2× as clearer frames arrived</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">APPEARANCE · ESTIMATED</span>
+          <sc-for list="{{ appearance }}" as="a" hint-placeholder-count="2">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) 70px 38px;gap:10px;align-items:center;padding:8px 10px;border:1px solid #383840;font-size:12px">
+              <span>{{ a.label }}</span>
+              <span style="height:4px;background:#282830"><span style="display:block;height:100%;width:{{ a.v }}%;background:#D0D0E0"></span></span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:11px;text-align:right">{{ a.v }}%</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(24,24,32,.8);border:1px solid #282830">
+          <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:#8A8A98">// SUBJECT CARD</span>
+          <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-weight:600;font-size:15px">Test Subject A</span><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">SUB-0007</span></div>
+          <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8A8A98">alias "Volunteer A" · added by op.ankit · 18 Oct 2026, 14:02</span>
+          <span style="font-size:12px;line-height:1.5">Consenting volunteer for evaluation.</span>
+          <div style="display:flex;gap:5px"><span style="padding:1px 7px;border:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">demo</span><span style="padding:1px 7px;border:1px solid #383840;font-family:'JetBrains Mono',monospace;font-size:10px;color:#8A8A98">volunteer</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;padding:14px 18px;border-top:1px solid #282830;background:#0A0B10">
+      <input value="{{ note }}" onChange="{{ setNote }}" placeholder="Optional note for the log (e.g. confirmed via in-person check)" style="height:36px;padding:0 12px;background:#282830;border:1px solid #383840;outline:none;font-size:12px" style-focus="border-color:#FA0A1A">
+      <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:8px">
+        <button onMouseDown="{{ holdStart }}" onMouseUp="{{ holdEnd }}" onMouseLeave="{{ holdEnd }}" onTouchStart="{{ holdStart }}" onTouchEnd="{{ holdEnd }}" style="position:relative;overflow:hidden;height:44px;border:1px solid #22C55E;background:rgba(34,197,94,.08);color:#D0D0E0;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;cursor:pointer;user-select:none">
+          <span style="position:absolute;left:0;top:0;bottom:0;width:{{ hold }}%;background:rgba(34,197,94,.45)"></span>
+          <span style="position:relative">{{ holdLabel }}</span>
+        </button>
+        <button onClick="{{ reject }}" style="height:44px;border:1px solid #6B7280;background:transparent;color:#D0D0E0;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;cursor:pointer" style-hover="background:rgba(107,114,128,.2)">✕ REJECT</button>
+        <button onClick="{{ escalate }}" style="height:44px;border:1px solid #F5A524;background:transparent;color:#D0D0E0;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;cursor:pointer" style-hover="background:rgba(245,165,36,.15)">▲ ESCALATE</button>
+        <button onClick="{{ viewSighting }}" style="height:44px;border:1px solid #383840;background:transparent;color:#D0D0E0;font-family:Michroma,sans-serif;font-size:11px;letter-spacing:.12em;cursor:pointer" style-hover="border-color:#D0D0E0">▶ SIGHTING</button>
+      </div>
+    </div>
+  </div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+  <div style="position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;padding:10px 16px;background:#181820;border:1px solid #383840;border-left:2px solid #FA0A1A;font-family:'JetBrains Mono',monospace;font-size:12px;box-shadow:0 10px 30px rgba(0,0,0,.6);animation:spyFade .25s ease both">{{ toast }}</div>
+</sc-if>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startScreen&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;boot&quot;,&quot;command&quot;,&quot;alert&quot;,&quot;watchlist&quot;,&quot;add&quot;,&quot;search&quot;,&quot;cameras&quot;,&quot;settings&quot;,&quot;log&quot;],&quot;default&quot;:&quot;boot&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;reducedMotion&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;},&quot;cameraCount&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;min&quot;:1,&quot;max&quot;:4,&quot;default&quot;:4,&quot;tsType&quot;:&quot;number&quot;}}">
+class Component extends DCLogic {
+  state = { screen: null, bootStep: 0, operator: 'op.ankit', alertOpen: false, alertStatus: 'unverified', hold: 0, note: '', lines: [], drawn: false,
+    qs: 'idle', qsPhoto: null, qsRecs: { 'REC-0029': true }, qsProg: 0, drag: false, tick: 0, toast: null, feed: [],
+    wlSel: null, wlQuery: '', wlFilter: 'All', addStep: 1, fan: 0, multi: false,
+    form: { name: 'Test Subject H', alias: '', notes: 'Consenting volunteer for evaluation.', tags: 'demo, volunteer' },
+    srPhase: 'setup', srSubject: 'SUB-0007', srRecs: { 'REC-0031': true, 'REC-0029': false, 'REC-0027': false }, srProg: 0,
+    model: 'ArcFace', far: '1 in 100', minQ: 45, logFilter: 'All', camFix: {}, popped: false, log: null };
+
+  fileRef = React.createRef();
+  BASE = 20 * 3600 + 44 * 60 + 10;
+  SUBJECTS = [
+    { id: 'SUB-0007', name: 'Test Subject A', alias: '"Volunteer A"', tags: ['demo', 'volunteer'], seen: '20:41 today', alerts: 3, st: 'seen', by: 'op.ankit', added: '18 Oct 2026, 14:02', note: 'Consenting volunteer for evaluation.', head: '#6A6A78', body: '#454550' },
+    { id: 'SUB-0006', name: 'Test Subject B', alias: '"Grey Hoodie"', tags: ['demo'], seen: '17 Oct, 16:20', alerts: 1, st: 'watch', by: 'op.riya', added: '17 Oct 2026, 11:15', note: 'Volunteer. Wears hood in most test clips.', head: '#5E6270', body: '#3E4250' },
+    { id: 'SUB-0005', name: 'Test Subject C', alias: '—', tags: ['volunteer', 'glasses'], seen: 'Never', alerts: 0, st: 'watch', by: 'op.ankit', added: '17 Oct 2026, 10:02', note: 'Consenting volunteer. Glasses on and off.', head: '#707080', body: '#4A4A58' },
+    { id: 'SUB-0004', name: 'Panel Member D', alias: '"Judge D"', tags: ['demo', 'panel'], seen: '19:58 today', alerts: 2, st: 'seen', by: 'op.riya', added: '18 Oct 2026, 09:40', note: 'Panel member who agreed to a live demo.', head: '#666672', body: '#40404C' },
+    { id: 'SUB-0003', name: 'Test Subject E', alias: '"Blue Cap"', tags: ['volunteer'], seen: '20:43 today', alerts: 1, st: 'seen', by: 'op.ankit', added: '16 Oct 2026, 15:30', note: 'Consenting volunteer.', head: '#5A5A66', body: '#383844' },
+    { id: 'SUB-0002', name: 'Test Subject F', alias: '—', tags: ['demo', 'low-light'], seen: 'Never', alerts: 0, st: 'watch', by: 'op.sita', added: '15 Oct 2026, 13:12', note: 'Low-light test volunteer.', head: '#62626E', body: '#42424E' },
+    { id: 'SUB-0001', name: 'Test Subject G', alias: '"Volunteer G"', tags: ['volunteer'], seen: '16 Oct, 12:04', alerts: 1, st: 'watch', by: 'op.sita', added: '15 Oct 2026, 12:00', note: 'First enrolled volunteer.', head: '#6E6E7A', body: '#464652' }
+  ];
+  RECS = [
+    { id: 'REC-0031', name: 'Corridor · 18 Oct', dur: '00:42:10', faces: 8912, cam: 'CAM-01' },
+    { id: 'REC-0029', name: 'Lobby · 17 Oct', dur: '01:12:40', faces: 12380, cam: 'CAM-02' },
+    { id: 'REC-0027', name: 'Gate · 16 Oct', dur: '00:28:05', faces: 3104, cam: 'PHONE-01' }
+  ];
+  FARS = { '1 in 1,000': 0.44, '1 in 100': 0.36, '1 in 20': 0.29 };
+
+  componentDidMount() {
+    const s = this.props.startScreen || 'boot';
+    const log = [
+      ['20:41:30', 'op.ankit', 'Alert', 'SUB-0007', 'ALT-0142 raised · CAM-01 · 0.52 · unverified'],
+      ['19:58:22', 'op.riya', 'Confirm', 'SUB-0004', 'ALT-0139 confirmed · note: in-person check'],
+      ['19:31:10', 'op.riya', 'Reject', 'SUB-0006', 'ALT-0137 rejected · different person'],
+      ['18:05:40', 'op.ankit', 'Search', 'SUB-0007', 'Corridor · 18 Oct · 3 candidates'],
+      ['16:12:09', 'op.ankit', 'Reject', 'SUB-0007', 'ALT-0119 rejected · near threshold 0.38'],
+      ['14:02:11', 'op.ankit', 'Add subject', 'SUB-0007', 'Enrolled from 1 photo · quality 86%'],
+      ['09:40:05', 'op.riya', 'Add subject', 'SUB-0004', 'Enrolled from 1 photo · quality 79%'],
+      ['09:12:44', 'op.sita', 'Quick scan', '(unsaved photo)', 'Live watch armed · discarded after 20 min'],
+      ['08:55:00', 'op.sita', 'Search', 'SUB-0002', 'Gate · 16 Oct · no match · closest 0.27']
+    ].map(r => ({ t: r[0], op: r[1], act: r[2], subj: r[3], out: r[4] }));
+    const feed = [];
+    for (let i = 0; i < 9; i++) feed.unshift(this.mkLine(i - 9));
+    feed.push({ t: '20:41:12', cam: 'CAM-01', msg: 'face #118 · CANDIDATE MATCH · SUB-0007 · ALT-0142', kind: 'cand' });
+    this.setState({ screen: s === 'alert' ? 'command' : s, log, feed: feed.slice(0, 14), bootStep: s === 'boot' ? 0 : 5 });
+    if (s === 'alert') setTimeout(() => this.openAlert(), 400);
+    if (s === 'boot') this.runBoot();
+    this.clock = setInterval(() => this.onTick(), 1000);
+    this.onResize = () => { if (this.state.alertOpen) this.measure(true); };
+    window.addEventListener('resize', this.onResize);
+  }
+  componentWillUnmount() {
+    clearInterval(this.clock); clearInterval(this.holdT); clearInterval(this.qsT); clearInterval(this.srT);
+    (this.timers || []).forEach(clearTimeout); window.removeEventListener('resize', this.onResize);
+  }
+  get rm() { return !!this.props.reducedMotion; }
+  fmt(sec) { const h = Math.floor(sec / 3600) % 24, m = Math.floor(sec / 60) % 60, s = sec % 60; return [h, m, s].map(n => String(n).padStart(2, '0')).join(':'); }
+  mkLine(i) {
+    const cams = ['CAM-01', 'LAPTOP-CAM', 'CAM-02', 'CAM-01'];
+    const n = 300 + i, r = ((i % 7) + 7) % 7;
+    return { t: this.fmt(this.BASE + i * 2), cam: cams[((i % 4) + 4) % 4], msg: r === 3 ? 'face #' + n + ' · low quality — skipped' : 'face #' + n + ' · no match', kind: r === 3 ? 'low' : 'none' };
+  }
+  runBoot() {
+    if (this.rm) { this.setState({ bootStep: 5 }); return; }
+    this.timers = [1500, 1850, 2200, 2550, 3000].map((ms, i) => setTimeout(() => this.setState({ bootStep: i + 1 }), ms));
+  }
+  onTick() {
+    this.setState(s => {
+      const tick = s.tick + 1;
+      const out = { tick };
+      if (s.screen && s.screen !== 'boot' && tick % 2 === 0) out.feed = [this.mkLine(tick), ...s.feed].slice(0, 14);
+      return out;
+    });
+    const s = this.state;
+    if (!s.popped && s.screen === 'command' && !s.alertOpen) {
+      this.cmdTicks = (this.cmdTicks || 0) + 1;
+      if (this.cmdTicks >= 6) { this.setState({ popped: true }); this.openAlert(); }
+    }
+  }
+  toastMsg(msg) { this.setState({ toast: msg }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: null }), 3200); }
+  logAction(act, subj, out) {
+    const t = this.fmt(this.BASE + this.state.tick);
+    this.setState(s => ({ log: [{ t, op: s.operator || 'op.ankit', act, subj, out }, ...(s.log || [])] }));
+  }
+  go(screen) { this.setState({ screen, wlSel: null }); }
+  openAlert() {
+    this.setState({ alertOpen: true, drawn: false, lines: [] }, () => requestAnimationFrame(() => this.measure()));
+  }
+  measure(instant) {
+    const t = document.querySelector('[data-cam="CAM-01"]'), m = document.querySelector('[data-alert-modal]');
+    if (!t || !m) return;
+    const a = t.getBoundingClientRect(), b = m.getBoundingClientRect();
+    const sx = b.left, ex = Math.min(a.right, sx - 24);
+    const sys = [b.top + 60, b.top + b.height * 0.3, b.top + b.height * 0.5];
+    const eys = [a.top + a.height * 0.25, a.top + a.height * 0.5, a.top + a.height * 0.75];
+    const lines = sys.map((sy, i) => { const ey = eys[i], mx = (sx + ex) / 2; return 'M' + sx + ' ' + sy + ' C' + mx + ' ' + sy + ', ' + mx + ' ' + ey + ', ' + ex + ' ' + ey; });
+    this.setState({ lines, drawn: instant || this.rm }, () => { if (!instant && !this.rm) setTimeout(() => this.setState({ drawn: true }), 40); });
+  }
+  holdStart() {
+    const st = this.state.alertStatus;
+    if (st === 'confirmed' || st === 'rejected') return;
+    clearInterval(this.holdT);
+    this.holdT = setInterval(() => {
+      const h = this.state.hold + 5;
+      if (h >= 100) {
+        clearInterval(this.holdT);
+        this.setState({ hold: 0, alertStatus: 'confirmed' });
+        this.toastMsg('✓ ALT-0142 confirmed by ' + this.state.operator + ' · logged');
+        this.logAction('Confirm', 'SUB-0007', 'ALT-0142 confirmed' + (this.state.note ? ' · note: ' + this.state.note : ''));
+      } else this.setState({ hold: h });
+    }, 60);
+  }
+  holdEnd() { clearInterval(this.holdT); if (this.state.hold > 0) this.setState({ hold: 0 }); }
+  qsStart(photo) {
+    this.setState({ qs: 'analyzing', qsPhoto: photo || null });
+    setTimeout(() => {
+      this.setState({ qs: 'armed' });
+      this.toastMsg('◎ LIVE WATCH ARMED · CAM-01, LAPTOP-CAM');
+      this.setState(s => ({ feed: [{ t: this.fmt(this.BASE + s.tick), cam: 'QUICK SCAN', msg: 'live watch armed · CAM-01, LAPTOP-CAM', kind: 'scan' }, ...s.feed].slice(0, 14) }));
+      this.logAction('Quick scan', '(unsaved photo)', 'Live watch armed · CAM-01, LAPTOP-CAM');
+    }, this.rm ? 300 : 1600);
+  }
+  readFile(f) { if (!f) return; const r = new FileReader(); r.onload = () => this.qsStart(r.result); r.readAsDataURL(f); }
+  qsRunScan() {
+    this.setState({ qs: 'scanning', qsProg: 0 });
+    clearInterval(this.qsT);
+    this.qsT = setInterval(() => {
+      const p = Math.min(100, this.state.qsProg + 4);
+      if (p >= 100) {
+        clearInterval(this.qsT);
+        const found = !!this.state.qsRecs['REC-0031'];
+        this.setState({ qs: found ? 'found' : 'nomatch', qsProg: 100 });
+        this.logAction('Search', '(unsaved photo)', found ? '3 candidates · best 0.52' : 'No match · ' + this.qsFaces().toLocaleString('en-US') + ' faces · closest 0.31');
+      } else this.setState({ qsProg: p });
+    }, 100);
+  }
+  qsFaces() { return this.RECS.filter(r => this.state.qsRecs[r.id]).reduce((a, r) => a + r.faces, 0); }
+  srStart() {
+    if (!Object.values(this.state.srRecs).some(Boolean)) { this.toastMsg('Pick at least one recording'); return; }
+    this.setState({ srPhase: 'processing', srProg: 0 });
+    clearInterval(this.srT);
+    this.srT = setInterval(() => {
+      const p = Math.min(100, this.state.srProg + 2);
+      if (p >= 100) {
+        clearInterval(this.srT);
+        this.setState({ srPhase: 'results', srProg: 100 });
+        const m = this.state.srRecs['REC-0031'];
+        this.logAction('Search', this.state.srSubject, m ? '3 candidates · best 0.52' : 'No match · closest 0.31');
+      } else this.setState({ srProg: p });
+    }, 80);
+  }
+  setAddStep(n) {
+    this.setState({ addStep: n, fan: 0 });
+    if (n === 3) {
+      if (this.rm) { this.setState({ fan: 2 }); return; }
+      setTimeout(() => this.setState({ fan: 1 }), 150);
+      setTimeout(() => this.setState({ fan: 2 }), 1900);
+    }
+    if (n === 5) this.logAction('Add subject', 'SUB-0008', 'Enrolled from 1 photo · quality 86%');
+  }
+  stInfo(st) {
+    return st === 'seen' ? { ring: '#F5A524', ringStyle: 'solid', stColor: '#F5A524', stShort: 'SEEN', stLong: '● RECENTLY SEEN', ringGlow: '0 0 10px rgba(245,165,36,.4)' }
+      : { ring: '#8A8A98', ringStyle: 'dashed', stColor: '#8A8A98', stShort: 'WATCHING', stLong: '◌ WATCHING', ringGlow: 'none' };
+  }
+  stChip(st) {
+    return st === 'CONFIRMED' ? { color: '#22C55E', stTxt: '✓ CONFIRMED' } : st === 'REJECTED' ? { color: '#8A8A98', stTxt: '✕ REJECTED' } : { color: '#F5A524', stTxt: '◇ UNVERIFIED' };
+  }
+
+  renderVals() {
+    const s = this.state, rm = this.rm;
+    const screen = s.screen || 'command';
+    const thr = this.FARS[s.far], thrTxt = thr.toFixed(2);
+    const camCount = Math.max(1, Math.min(4, this.props.cameraCount ?? 4));
+    const qsWatching = ['armed', 'picker', 'scanning', 'nomatch', 'found'].includes(s.qs);
+    const alertUnv = s.alertStatus === 'unverified' || s.alertStatus === 'escalated';
+
+    const camDefs = [
+      { id: 'CAM-01', name: 'CAM-01 · Corridor', badge: 'REPLAY', faces: 118 + Math.floor(s.tick / 3), kind: 'Recorded video file', res: '1920×1080', people: [{ label: '#118', x: 18, w: 16, h: 78, match: true }, { label: '#121', x: 52, w: 12, h: 58 }, { label: '#119', x: 76, w: 8, h: 40, low: true }] },
+      { id: 'LAPTOP-CAM', name: 'LAPTOP-CAM · Desk', badge: 'LIVE', faces: 34 + Math.floor(s.tick / 5), kind: 'Laptop camera', res: '1280×720', people: [{ label: '#034', x: 38, w: 26, h: 96 }] },
+      { id: 'CAM-02', name: 'CAM-02 · Lobby', badge: 'REPLAY', faces: 207 + Math.floor(s.tick / 2), kind: 'Recorded video file', res: '1920×1080', people: [{ label: '#207', x: 10, w: 10, h: 52 }, { label: '#204', x: 30, w: 9, h: 44, low: true }, { label: '#209', x: 60, w: 12, h: 60 }, { label: '#202', x: 82, w: 7, h: 34, low: true }] },
+      { id: 'PHONE-01', name: 'PHONE-01 · Gate', badge: 'OFFLINE', faces: 0, kind: 'Network camera (Android)', res: '—', offline: !s.camFix['PHONE-01'], people: [] }
+    ];
+    const mkCam = (c) => {
+      const off = !!c.offline;
+      const badge = off ? '⊘ OFFLINE' : (c.badge === 'OFFLINE' ? 'LIVE' : c.badge);
+      const live = badge === 'LIVE';
+      const hasAlert = c.id === 'CAM-01' && s.alertOpen;
+      return {
+        ...c, offline: off, online: !off, badge,
+        badgeColor: off ? '#FA0A1A' : live ? '#FA0A1A' : '#D0D0E0', badgeBorder: off ? '#FA0A1A' : live ? 'rgba(250,10,26,.6)' : '#383840',
+        dotAnim: live && !rm ? 'spyBlink 1.4s infinite' : 'none',
+        border: hasAlert ? '#F5A524' : off ? 'rgba(250,10,26,.5)' : '#282830', glow: hasAlert ? '0 0 24px rgba(245,165,36,.45)' : 'none',
+        watched: qsWatching && (c.id === 'CAM-01' || c.id === 'LAPTOP-CAM'),
+        conn: off ? 'DISCONNECTED' : 'CONNECTED', connColor: off ? '#FA0A1A' : '#22C55E', preview: off ? '⊘ NO SIGNAL' : c.badge === 'LIVE' ? 'LIVE PREVIEW' : 'REPLAY PREVIEW',
+        reconnect: () => { this.setState(st => ({ camFix: { ...st.camFix, [c.id]: true } })); this.toastMsg('↻ ' + c.id + ' reconnected'); },
+        people: c.people.map(p => {
+          const cand = p.match && alertUnv;
+          return { ...p, op: p.low ? 0.45 : 1, blur: p.low ? 'blur(1.2px)' : 'none',
+            box: cand ? '#F5A524' : p.low ? 'rgba(138,138,152,.7)' : 'rgba(208,208,224,.85)', boxGlow: cand ? '0 0 10px rgba(245,165,36,.6)' : 'none',
+            tagBg: cand ? '#F5A524' : 'rgba(2,3,7,.8)', tagFg: cand ? '#020307' : '#D0D0E0',
+            label: cand ? p.label + ' · CANDIDATE' : p.low ? p.label + ' · LOW QUALITY' : p.label };
+        })
+      };
+    };
+    const allCams = camDefs.map(mkCam);
+    const cams = allCams.slice(0, camCount);
+    const onlineN = cams.filter(c => c.online).length;
+
+    const subjects = this.SUBJECTS.map(x => ({ ...x, ...this.stInfo(x.st), open: () => this.setState({ screen: 'watchlist', wlSel: x.id }) }));
+    const q = s.wlQuery.trim().toLowerCase();
+    const wlList = subjects.filter(x => {
+      if (s.wlFilter === 'Recently seen' && x.st !== 'seen') return false;
+      if (s.wlFilter === 'Watching' && x.st !== 'watch') return false;
+      if (s.wlFilter === 'Has alerts' && !x.alerts) return false;
+      return !q || (x.name + ' ' + x.alias + ' ' + x.id + ' ' + x.tags.join(' ')).toLowerCase().includes(q);
+    });
+    const ps = subjects.find(x => x.id === s.wlSel) || subjects[0];
+    const hist = ps.id === 'SUB-0007' ? [
+      { id: 'ALT-0142', t: '18 Oct · 20:41:12', cam: 'CAM-01 · Corridor', sim: '0.52', st: s.alertStatus === 'confirmed' ? 'CONFIRMED' : s.alertStatus === 'rejected' ? 'REJECTED' : 'UNVERIFIED' },
+      { id: 'ALT-0128', t: '18 Oct · 18:05:40', cam: 'REC · Corridor', sim: '0.47', st: 'CONFIRMED' },
+      { id: 'ALT-0119', t: '18 Oct · 16:12:09', cam: 'LAPTOP-CAM', sim: '0.38', st: 'REJECTED' }
+    ] : ps.alerts ? [{ id: 'ALT-01' + (30 + ps.alerts), t: ps.seen, cam: 'CAM-02 · Lobby', sim: '0.41', st: 'CONFIRMED' }, { id: 'ALT-0110', t: '16 Oct · 11:02:40', cam: 'CAM-01 · Corridor', sim: '0.37', st: 'REJECTED' }].slice(0, ps.alerts) : [];
+    const history = hist.map(h => ({ ...h, ...this.stChip(h.st) }));
+
+    const navDefs = [['command', '◎', 'CMD', 'Command Centre'], ['watchlist', '◉', 'WATCH', 'Watchlist'], ['add', '+', 'ADD', 'Add subject'], ['search', '⌕', 'SEARCH', 'Search recordings'], ['cameras', '▣', 'CAMS', 'Cameras'], ['settings', '◈', 'CALIB', 'Settings & calibration'], ['log', '≡', 'LOG', 'Activity log']];
+    const nav = navDefs.map(([k, g, l, title]) => { const on = screen === k; return { g, l, title, bg: on ? '#181820' : 'transparent', color: on ? '#D0D0E0' : '#8A8A98', bar: on ? '#FA0A1A' : 'transparent', go: () => { this.go(k); if (k === 'add') this.setAddStep(1); } }; });
+
+    const sim = 0.52, margin = sim - thr;
+    const band = margin >= 0.12 ? 'STRONG' : margin >= 0.05 ? 'MODERATE' : 'NEAR THRESHOLD';
+    const ang = Math.PI * thr, cx = 120, cy = 120;
+    const pt = (r) => [cx - r * Math.cos(ang), cy - r * Math.sin(ang)];
+    const [thX1, thY1] = pt(80), [thX2, thY2] = pt(102), [thTX, thTY] = pt(66);
+    const A = {
+      unverified: ['⚠ CANDIDATE MATCH — UNVERIFIED', '#F5A524', 'rgba(245,165,36,.1)'],
+      escalated: ['▲ ESCALATED — STILL UNVERIFIED', '#F5A524', 'rgba(245,165,36,.1)'],
+      confirmed: ['✓ MATCH CONFIRMED BY OPERATOR', '#22C55E', 'rgba(34,197,94,.1)'],
+      rejected: ['✕ REJECTED — NOT THIS SUBJECT', '#8A8A98', 'rgba(107,114,128,.12)']
+    }[s.alertStatus];
+
+    const stepLabels = ['PHOTO', 'DETECT', 'LEARN', 'PROFILE', 'ARMED'];
+    const steps = stepLabels.map((label, i) => { const n = i + 1, done = n < s.addStep, cur = n === s.addStep; return { n: '0' + n, label, bar: done || cur ? '#FA0A1A' : '#282830', glow: cur ? '0 0 10px #FA0A1A' : 'none', color: cur ? '#D0D0E0' : done ? '#8A8A98' : '#383840' }; });
+    const vDefs = [['ORIGINAL', 0, 0, 'none'], ['TILTED', -160, -14, 'none'], ['DARKER', -80, 6, 'brightness(.45)'], ['BLURRIER', 80, -6, 'blur(2px)'], ['SMALLER', 160, 14, 'none']];
+    const variants = vDefs.map(([label, dx, rot, f], i) => {
+      const scale = label === 'SMALLER' ? 0.7 : 1;
+      const tf = s.fan === 0 ? 'translate(0,0) rotate(0) scale(1)' : s.fan === 1 ? 'translate(' + (dx * 1.4) + 'px,' + (Math.abs(dx) * 0.15) + 'px) rotate(' + rot + 'deg) scale(' + scale + ')' : 'translate(-' + (55 - 0.49 * 0) + 'px,0) scale(0.04)';
+      return { label, tf: s.fan === 2 ? 'translate(-2px,26px) scale(0.04)' : tf, op: s.fan === 2 ? 0 : 1, filter: f };
+    });
+
+    const srSel = this.RECS.filter(r => s.srRecs[r.id]);
+    const srTotal = srSel.reduce((a, r) => a + r.faces, 0);
+    const srMatch = !!s.srRecs['REC-0031'];
+    const sp = s.srProg / 100;
+    const sightings = [{ rank: 1, sim: '0.52', simPct: 52, clar: '71%', time: '20:41:12', cam: 'CAM-01 · Corridor', pos: 72, op: 1 }, { rank: 2, sim: '0.44', simPct: 44, clar: '58%', time: '20:38:50', cam: 'CAM-01 · Corridor', pos: 66, op: 0.85 }, { rank: 3, sim: '0.39', simPct: 39, clar: '44%', time: '20:12:03', cam: 'CAM-01 · Corridor', pos: 31, op: 0.6 }]
+      .map(m => { const mg = parseFloat(m.sim) - thr; return { ...m, band: mg < 0 ? 'BELOW THRESHOLD' : mg >= 0.12 ? 'STRONG' : mg >= 0.05 ? 'MODERATE' : 'NEAR THRESHOLD' }; });
+    const density = Array.from({ length: 60 }, (_, i) => 15 + Math.round(Math.abs(Math.sin(i * 1.7) * 55 + Math.sin(i * 0.4) * 25)));
+
+    const histBins = Array.from({ length: 28 }, (_, i) => { const c = -0.1 + 0.025 * (i + 0.5); return { h: Math.round(4 + 92 * Math.exp(-Math.pow(c - 0.08, 2) / (2 * 0.085 * 0.085))), c: c >= thr ? '#FA0A1A' : '#383840' }; });
+
+    const logActs = ['All', 'Add subject', 'Quick scan', 'Search', 'Confirm', 'Reject', 'Escalate'];
+    const actColor = { Confirm: '#22C55E', Reject: '#8A8A98', Escalate: '#F5A524', Alert: '#F5A524' };
+    const logRows = (s.log || []).filter(r => s.logFilter === 'All' || r.act === s.logFilter).map(r => ({ ...r, color: actColor[r.act] || '#D0D0E0' }));
+
+    const feedColor = { cand: '#F5A524', low: '#6B7280', scan: '#FA0A1A', none: '#D0D0E0' };
+    const bootChecks = [['FACE DETECTOR', 'ONLINE'], ['RECOGNITION MODEL', s.model.toUpperCase() + ' READY'], ['CAMERAS', onlineN + ' / ' + camCount], ['WATCHLIST', '7 SUBJECTS']].slice(0, Math.max(0, Math.min(4, s.bootStep))).map(([label, ok]) => ({ label, ok }));
+    const signIn = () => { if (!s.operator.trim()) { this.toastMsg('Enter an operator ID'); return; } this.setState({ screen: 'command' }); this.logAction('Sign in', '—', 'Operator session started'); };
+
+    return {
+      isBoot: screen === 'boot', inApp: screen !== 'boot', bootReady: s.bootStep >= 5, bootChecks,
+      aLegs: rm ? 'none' : 'spyLegs 1.3s cubic-bezier(.3,0,.2,1) both', aIris: rm ? 'none' : 'spyIris .7s .8s ease-in both', aLock: rm ? 'none' : 'spyLock 1s 1.1s ease-out both', aWord: rm ? 'spyFade .01s both' : 'spyFade .8s 1.3s ease both',
+      aScan: rm ? 'none' : 'spyScan 4.5s linear infinite', aBlink: rm ? 'none' : 'spyBlink 1.2s infinite', aPulse: rm ? 'none' : 'spyPulse 2s ease-in-out infinite', aReticle: rm ? 'none' : 'spyReticle .6s cubic-bezier(.2,1.4,.4,1) both',
+      operator: s.operator, setOperator: e => this.setState({ operator: e.target.value }), signIn, signKey: e => { if (e.key === 'Enter') signIn(); },
+      model: s.model, far: s.far, thresholdTxt: thrTxt, facesTxt: (18402 + s.tick * 5).toLocaleString('en-US'), load: 34 + (s.tick * 7) % 9, wlCount: 7, clock: this.fmt(this.BASE + s.tick),
+      nav, sCommand: screen === 'command', sWatchGrid: screen === 'watchlist' && !s.wlSel, sProfile: screen === 'watchlist' && !!s.wlSel, sAdd: screen === 'add', sSearch: screen === 'search', sCams: screen === 'cameras', sSettings: screen === 'settings', sLog: screen === 'log',
+      cams, allCams, wallCols: camCount === 1 ? 'minmax(0,1fr)' : 'repeat(2,minmax(0,1fr))', camsOnlineTxt: onlineN + ' / ' + camCount + ' CAMERAS ONLINE' + (onlineN < camCount ? ' · ' + (camCount - onlineN) + ' OFFLINE' : ''),
+      subjects, goWatchlist: () => this.go('watchlist'), goCommand: () => this.go('command'), goAdd: () => { this.go('add'); this.setAddStep(1); },
+      feed: s.feed.map(f => ({ ...f, color: feedColor[f.kind] })),
+      fileRef: this.fileRef, pickFile: () => this.fileRef.current && this.fileRef.current.click(), onFile: e => this.readFile(e.target.files[0]),
+      dragOver: e => { e.preventDefault(); if (!s.drag) this.setState({ drag: true }); }, dragLeave: () => this.setState({ drag: false }), onDrop: e => { e.preventDefault(); this.setState({ drag: false }); this.readFile(e.dataTransfer.files[0]); },
+      dropBg: s.drag ? 'rgba(250,10,26,.1)' : 'rgba(2,3,7,.4)', dropBorder: s.drag ? '#FA0A1A' : '#8A8A98',
+      useSample: () => this.qsStart(null),
+      qsIdle: s.qs === 'idle', qsAnalyzing: s.qs === 'analyzing', qsArmed: qsWatching, qsBusyOrArmed: s.qs !== 'idle', qsHasPhoto: !!s.qsPhoto, qsNoPhoto: !s.qsPhoto, qsPhoto: s.qsPhoto,
+      qsBoxColor: s.qs === 'analyzing' ? '#FA0A1A' : '#22C55E', qsShowRecBtn: s.qs === 'armed', qsPicker: s.qs === 'picker', qsScanning: s.qs === 'scanning', qsNoMatch: s.qs === 'nomatch', qsFound: s.qs === 'found',
+      qsOpenPicker: () => this.setState({ qs: 'picker' }), qsRunScan: () => this.qsRunScan(),
+      qsRecList: this.RECS.map(r => ({ ...r, on: !!s.qsRecs[r.id], toggle: () => this.setState(st => ({ qsRecs: { ...st.qsRecs, [r.id]: !st.qsRecs[r.id] } })) })),
+      qsRecCount: Object.values(s.qsRecs).filter(Boolean).length, qsProg: s.qsProg, qsFacesTxt: Math.round(this.qsFaces() * s.qsProg / 100).toLocaleString('en-US'), qsEta: s.qsProg >= 100 ? 'done' : Math.ceil((100 - s.qsProg) / 40) + ' s left',
+      qsRecNames: this.RECS.filter(r => s.qsRecs[r.id]).map(r => r.name).join(', ') || '—', thrPct100: thr * 100,
+      qsSave: () => { this.setState({ screen: 'add', qs: 'idle' }); this.setAddStep(4); }, qsDiscard: () => { this.setState({ qs: 'idle', qsPhoto: null }); this.toastMsg('Quick scan discarded · live watch disarmed'); },
+      goSearchResults: () => this.setState({ screen: 'search', srPhase: 'results', srRecs: { 'REC-0031': true } }),
+      openAlertCount: alertUnv ? 2 : 1, hasOpenAlerts: true, noOpenAlerts: false, openAlert: () => this.openAlert(),
+      alertOpen: s.alertOpen, closeAlert: () => this.setState({ alertOpen: false, lines: [] }),
+      webLines: s.lines.map(d => ({ d, off: s.drawn ? 0 : 1 })),
+      alertTitle: A[0], alertColor: A[1], alertHeadBg: A[2], alertAnim: alertUnv && !rm ? 'spyPulse 2s ease-in-out infinite' : 'none',
+      gaugeDash: Math.round(sim * 100) + ' 100', thX1, thY1, thX2, thY2, thTX, thTY, simTxt: sim.toFixed(2), simBand: band, simMargin: '+' + margin.toFixed(2),
+      appearance: [{ label: 'backpack', v: 77 }, { label: 'glasses', v: 64 }],
+      note: s.note, setNote: e => this.setState({ note: e.target.value }),
+      hold: s.hold, holdLabel: s.alertStatus === 'confirmed' ? '✓ CONFIRMED' : s.hold > 0 ? 'HOLD… ' + s.hold + '%' : 'HOLD TO CONFIRM',
+      holdStart: () => this.holdStart(), holdEnd: () => this.holdEnd(),
+      reject: () => { this.setState({ alertStatus: 'rejected' }); this.toastMsg('✕ ALT-0142 rejected · logged'); this.logAction('Reject', 'SUB-0007', 'ALT-0142 rejected' + (s.note ? ' · note: ' + s.note : '')); },
+      escalate: () => { this.setState({ alertStatus: 'escalated' }); this.toastMsg('▲ ALT-0142 escalated · still unverified'); this.logAction('Escalate', 'SUB-0007', 'ALT-0142 escalated for second review'); },
+      viewSighting: () => this.setState({ alertOpen: false, screen: 'search', srPhase: 'results', srRecs: { 'REC-0031': true } }),
+      wlQuery: s.wlQuery, setWlQuery: e => this.setState({ wlQuery: e.target.value }), wlList, wlEmpty: wlList.length === 0,
+      wlFilters: ['All', 'Recently seen', 'Watching', 'Has alerts'].map(label => ({ label, border: s.wlFilter === label ? '#FA0A1A' : '#383840', bg: s.wlFilter === label ? 'rgba(250,10,26,.12)' : 'transparent', pick: () => this.setState({ wlFilter: label }) })),
+      prof: { ...ps, history, conf: hist.filter(h => h.st === 'CONFIRMED').length, rej: hist.filter(h => h.st === 'REJECTED').length, unv: hist.filter(h => h.st === 'UNVERIFIED').length },
+      backToWatchlist: () => this.setState({ wlSel: null }),
+      steps, add1: s.addStep === 1, add2: s.addStep === 2, add3: s.addStep === 3, add4: s.addStep === 4, add5: s.addStep === 5, addNav: s.addStep < 5,
+      addPickSample: () => this.setAddStep(2), toggleMulti: e => { e.preventDefault(); this.setState({ multi: !s.multi }); }, multiBg: s.multi ? '#FA0A1A' : '#282830', multiKnob: s.multi ? '20px' : '2px',
+      landmarks: [{ x: 43, y: 24 }, { x: 57, y: 24 }, { x: 50, y: 31 }, { x: 44.5, y: 37 }, { x: 55.5, y: 37 }],
+      qualityRows: [{ label: 'SHARPNESS', v: 88 }, { label: 'LIGHTING', v: 81 }, { label: 'FRONTAL POSE', v: 92 }, { label: 'FACE SIZE', v: 84 }].map(r => ({ ...r, color: r.v >= s.minQ ? '#22C55E' : '#F5A524' })),
+      variants, lensOpacity: s.fan === 2 ? 1 : 0.15, pointOpacity: s.fan === 2 ? 1 : 0,
+      fanCaption: s.fan === 0 ? 'Preparing variations…' : s.fan === 1 ? '1 photo → 5 variations: tilted, darker, blurrier, smaller' : '5 variations merged into 1 face signature · learned from one photo',
+      form: s.form, setName: e => this.setState({ form: { ...s.form, name: e.target.value } }), setAlias: e => this.setState({ form: { ...s.form, alias: e.target.value } }), setNotes: e => this.setState({ form: { ...s.form, notes: e.target.value } }), setTags: e => this.setState({ form: { ...s.form, tags: e.target.value } }),
+      addBack: () => s.addStep > 1 && this.setAddStep(s.addStep - 1), backColor: s.addStep > 1 ? '#D0D0E0' : '#383840',
+      addNext: () => this.setAddStep(Math.min(5, s.addStep + 1)), nextLabel: s.addStep === 1 ? 'USE DEMO PHOTO →' : s.addStep === 4 ? 'ARM SUBJECT' : 'NEXT →',
+      addSearchNow: () => this.setState({ screen: 'search', srPhase: 'setup' }),
+      srTitle: s.srPhase === 'setup' ? 'FIND A SUBJECT IN FOOTAGE' : s.srPhase === 'processing' ? 'PROCESSING…' : srMatch ? '3 CANDIDATE SIGHTINGS — UNVERIFIED' : 'RESULT',
+      srSetup: s.srPhase === 'setup', srNotSetup: s.srPhase !== 'setup', srProcessing: s.srPhase === 'processing', srResultsMatch: s.srPhase === 'results' && srMatch, srResultsNone: s.srPhase === 'results' && !srMatch,
+      srReset: () => this.setState({ srPhase: 'setup', srProg: 0 }), srStart: () => this.srStart(),
+      srSubjects: subjects.map(x => ({ ...x, border: s.srSubject === x.id ? '#FA0A1A' : '#282830', bg: s.srSubject === x.id ? 'rgba(250,10,26,.1)' : 'transparent', pick: () => this.setState({ srSubject: x.id }) })),
+      srRecList: this.RECS.map(r => ({ ...r, on: !!s.srRecs[r.id], toggle: () => this.setState(st => ({ srRecs: { ...st.srRecs, [r.id]: !st.srRecs[r.id] } })) })),
+      srRecCount: srSel.length, srProg: s.srProg, srFound: Math.round(srTotal * sp).toLocaleString('en-US'), srUnclear: Math.round(srTotal * sp * 0.14).toLocaleString('en-US'),
+      srEta: s.srProg >= 100 ? '00:00' : '00:' + String(Math.ceil((100 - s.srProg) * 0.04 * 10)).padStart(2, '0'), srSubjId: s.srSubject,
+      srCurName: (srSel[Math.min(srSel.length - 1, Math.floor(sp * srSel.length))] || this.RECS[0]).name, srFrame: Math.round(sp * 21000).toLocaleString('en-US'),
+      srFacesTotal: srTotal.toLocaleString('en-US'), srUnclearTotal: Math.round(srTotal * 0.14).toLocaleString('en-US'), srRecNames: srSel.map(r => r.name).join(', '), gapTxt: (thr - 0.31).toFixed(2),
+      sightings, density,
+      models: [['ArcFace', 'Default. Most accurate on clear, frontal faces.'], ['SFace', 'Lightweight. Faster on a laptop CPU.'], ['AdaFace', 'Adapts to blurry or low-quality faces.']].map(([name, desc]) => ({ name, desc, border: s.model === name ? '#FA0A1A' : '#383840', bg: s.model === name ? 'rgba(250,10,26,.08)' : 'transparent', dot: s.model === name ? '#FA0A1A' : 'transparent', pick: () => this.setState({ model: name }) })),
+      fars: Object.keys(this.FARS).map(label => ({ label, bg: s.far === label ? '#FA0A1A' : 'transparent', color: s.far === label ? '#FBF5F5' : '#D0D0E0', pick: () => this.setState({ far: label }) })),
+      minQ: s.minQ, setMinQ: e => this.setState({ minQ: +e.target.value }), hist: histBins, thrPctHist: ((thr + 0.1) / 0.7) * 100,
+      logRows, logCount: logRows.length, logFilters: logActs.map(label => ({ label, border: s.logFilter === label ? '#FA0A1A' : '#383840', bg: s.logFilter === label ? 'rgba(250,10,26,.12)' : 'transparent', pick: () => this.setState({ logFilter: label }) })),
+      addVideoSrc: () => this.toastMsg('Choose a video file to add as REPLAY'), addLaptopSrc: () => this.toastMsg('LAPTOP-CAM already connected'),
+      hasToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

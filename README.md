@@ -36,6 +36,10 @@ cd frontend && npm run dev
 | `uv run spydercam --source mac` | Live watch (milestone M2) |
 | `make test` / `make lint` | Tests and lint for backend and frontend |
 
+## UI demo mode
+
+The UI ([Claude Design prototype](documentation/design/claude-design-prototype/)) currently runs on demo data so every screen can be shown before the pipeline exists. All fake data lives in `frontend/src/data/mock.ts` and the fake live events in `frontend/src/state/simulation.ts`. These are replaced by API calls milestone by milestone.
+
 ## Configuration
 
 Defaults are in `configs/default.yaml`. Put personal overrides in `configs/local.yaml` (gitignored), or pass `--config path.yaml` to any command.
