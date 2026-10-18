@@ -16,6 +16,9 @@ dependencies = [
     "pydantic>=2.8",
     "pyyaml>=6.0",
     "typer>=0.12",
+    "insightface>=2.1",
+    "onnxruntime>=1.31.0",
+    "faiss-cpu>=1.15.1",
 ]
 
 [project.scripts]

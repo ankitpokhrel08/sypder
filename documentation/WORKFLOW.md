@@ -40,6 +40,9 @@ One shot person identification from low resolution surveillance video using deep
 | D21 | Name: **SPYDER**. Python package `spyderweb`; CLI commands `spyderweb` and `spydercam` (live shortcut). Both names were confirmed free on PyPI. |
 | D22 | **Quick-scan:** a photo uploaded during a live session is armed on the live feeds **from that moment on** (past live footage is not stored, so it isn't searched). The operator can then choose recorded videos to scan as well. |
 | D23 | **Minimal storage + garbage collection.** No raw live video is stored. Non-matching live faces are discarded immediately, and only alert evidence persists. Recorded-video indexes are a cache that gets purged. |
+| D24 | Default recognizer is **ArcFace R50** (InsightFace `buffalo_l`: SCRFD-10G detector + `w600k_r50`), not R100. Only the two needed ONNX files are kept, checksum-pinned. |
+| D25 | `device: auto` → CoreML on Mac (~5× faster than CPU on the M2: 82 vs 431 ms per 1280×886 frame), CUDA if present, else CPU. Falls back to CPU if CoreML fails to start. |
+| D26 | Match threshold is a **provisional fixed 0.36** until calibration in M5. Face quality is a provisional heuristic (detector score × size × sharpness) until ADR-002 / E4. |
 
 ---
 

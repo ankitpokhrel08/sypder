@@ -8,7 +8,7 @@ from spyderweb.config import load_settings
 
 def test_default_config_loads():
     settings = load_settings()
-    assert settings.recognition.model == "arcface_r100"
+    assert settings.recognition.model == "arcface_r50"
     assert 0 < settings.matching.target_fpir < 1
 
 

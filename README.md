@@ -14,6 +14,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) and Node.js 20+.
 
 ```bash
 make setup      # Python .venv + backend deps, frontend deps, git hooks
+uv run spyderweb models download   # face models (~190 MB, checksum-verified)
 make backend    # API on http://127.0.0.1:8000  (docs at /docs)
 make frontend   # UI  on http://localhost:5173  (in a second terminal)
 ```
@@ -31,6 +32,11 @@ cd frontend && npm run dev
 | Command | What it does |
 |---|---|
 | `uv run spyderweb --help` | List all commands |
+| `uv run spyderweb models download` | Download and verify the face models |
+| `uv run spyderweb enrol photo.jpg --name "Name"` | Add a subject from one photo |
+| `uv run spyderweb subjects` | List enrolled subjects |
+| `uv run spyderweb scan video.mp4 --subject SUB-0001` | Search a recording (or `--photo` without saving) |
+| `uv run spyderweb log` | Show the activity log |
 | `uv run spyderweb serve` | Run the API server |
 | `uv run spyderweb config` | Show the effective configuration |
 | `uv run spydercam --source mac` | Live watch (milestone M2) |

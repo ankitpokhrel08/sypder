@@ -1,22 +1,30 @@
 # SPYDER default configuration.
 # Override locally with configs/local.yaml (gitignored) or pass --config to any command.
 
-device: cpu # cpu | mps | cuda
+device: auto # auto | cpu | mps | cuda  (auto: CoreML on Mac, CUDA if present, else CPU)
 
-paths:
+paths: # relative paths are resolved from the project root
   data_dir: data
   models_dir: models
   database: data/spyder.db
+  index_cache_dir: data/cache/indexes
 
 recognition:
-  model: arcface_r100 # arcface_r100 | sface | adaface_ir101
-  quality_gate: 0.0 # minimum face quality; tuned on the validation split (E4)
+  model: arcface_r50 # arcface_r50 | sface | adaface_ir101  (only arcface_r50 until M4)
+  det_size: 640 # detector input size in pixels
+  det_threshold: 0.5 # minimum face detection confidence
+  quality_gate: 0.0 # minimum face quality 0–1; tuned on the validation split (E4)
   enrolment_views: 1 # K augmented views of the reference photo (E3)
 
 matching:
   target_fpir: 0.01 # false positive identification rate used to pick the threshold
-  threshold: null # filled by calibration (M5); null means not calibrated yet
+  threshold: 0.36 # PROVISIONAL fixed value; replaced by calibration in M5
   top_r: 20
+
+scan:
+  sample_fps: 5 # frames per second sampled from video
+  track_iou: 0.3 # minimum box overlap to continue a track
+  track_max_gap_s: 1.0 # a track ends after this long without a matching face
 
 live:
   sample_fps: 5

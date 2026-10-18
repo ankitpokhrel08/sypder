@@ -15,4 +15,4 @@ def test_version():
 def test_config_prints_effective_settings():
     result = runner.invoke(app, ["config"])
     assert result.exit_code == 0
-    assert "arcface_r100" in result.stdout
+    assert "arcface_r50" in result.stdout

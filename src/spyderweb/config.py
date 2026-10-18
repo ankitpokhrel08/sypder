@@ -16,8 +16,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 LOCAL_CONFIG = PROJECT_ROOT / "configs" / "local.yaml"
 
-Device = Literal["cpu", "mps", "cuda"]
-ModelName = Literal["arcface_r100", "sface", "adaface_ir101"]
+Device = Literal["auto", "cpu", "mps", "cuda"]
+ModelName = Literal["arcface_r50", "sface", "adaface_ir101"]
 
 
 class _Section(BaseModel):
@@ -25,21 +25,35 @@ class _Section(BaseModel):
 
 
 class PathsConfig(_Section):
+    """Paths are relative to the project root unless absolute."""
+
     data_dir: Path = Path("data")
     models_dir: Path = Path("models")
     database: Path = Path("data/spyder.db")
+    index_cache_dir: Path = Path("data/cache/indexes")
+
+    def resolve(self, path: Path) -> Path:
+        return path if path.is_absolute() else PROJECT_ROOT / path
 
 
 class RecognitionConfig(_Section):
-    model: ModelName = "arcface_r100"
-    quality_gate: float = Field(0.0, ge=0.0)
+    model: ModelName = "arcface_r50"
+    det_size: int = Field(640, ge=128)
+    det_threshold: float = Field(0.5, gt=0.0, lt=1.0)
+    quality_gate: float = Field(0.0, ge=0.0, le=1.0)
     enrolment_views: int = Field(1, ge=1)
 
 
 class MatchingConfig(_Section):
     target_fpir: float = Field(0.01, gt=0.0, lt=1.0)
-    threshold: float | None = Field(None, ge=-1.0, le=1.0)
+    threshold: float = Field(0.36, ge=-1.0, le=1.0)
     top_r: int = Field(20, ge=1)
+
+
+class ScanConfig(_Section):
+    sample_fps: float = Field(5, gt=0)
+    track_iou: float = Field(0.3, gt=0.0, lt=1.0)
+    track_max_gap_s: float = Field(1.0, gt=0)
 
 
 class LiveConfig(_Section):
@@ -60,10 +74,11 @@ class ApiConfig(_Section):
 
 
 class Settings(_Section):
-    device: Device = "cpu"
+    device: Device = "auto"
     paths: PathsConfig = PathsConfig()
     recognition: RecognitionConfig = RecognitionConfig()
     matching: MatchingConfig = MatchingConfig()
+    scan: ScanConfig = ScanConfig()
     live: LiveConfig = LiveConfig()
     storage: StorageConfig = StorageConfig()
     api: ApiConfig = ApiConfig()

@@ -58,6 +58,7 @@ class SearchResult:
     threshold: float
     target_fpir: float
     faces_searched: int
+    best_score: float | None = None  # closest face overall, even when below threshold
     candidates: list[TrackCandidate] = field(default_factory=list)
 
     @property
