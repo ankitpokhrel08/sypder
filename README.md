@@ -1,0 +1,59 @@
+<p align="center"><img src="documentation/assets/spyder-logo.png" alt="SPYDER" width="280"></p>
+
+# SPYDER
+
+**See. Identify. Investigate.** One shot person identification from low resolution surveillance video using deep face embeddings and vector similarity search.
+
+SPYDER produces **investigative leads only**. Every candidate requires human verification.
+
+Samsung Innovation Campus AI capstone · Pulchowk Campus · Aman Dhaubanjar, Ankit Pokhrel, Ayush Kumar Jha.
+
+## Quickstart
+
+Requirements: [uv](https://docs.astral.sh/uv/) and Node.js 20+.
+
+```bash
+make setup      # Python .venv + backend deps, frontend deps, git hooks
+make backend    # API on http://127.0.0.1:8000  (docs at /docs)
+make frontend   # UI  on http://localhost:5173  (in a second terminal)
+```
+
+Without `make`:
+
+```bash
+uv sync && (cd frontend && npm install)
+uv run spyderweb serve
+cd frontend && npm run dev
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `uv run spyderweb --help` | List all commands |
+| `uv run spyderweb serve` | Run the API server |
+| `uv run spyderweb config` | Show the effective configuration |
+| `uv run spydercam --source mac` | Live watch (milestone M2) |
+| `make test` / `make lint` | Tests and lint for backend and frontend |
+
+## Configuration
+
+Defaults are in `configs/default.yaml`. Put personal overrides in `configs/local.yaml` (gitignored), or pass `--config path.yaml` to any command.
+
+## Repository
+
+```
+src/spyderweb/   backend package (pipeline, API, CLI)
+frontend/        React UI
+configs/         YAML configuration
+eval/            degradation, metrics, experiments
+tests/           backend tests
+documentation/   proposal, workflow, UI prompt, decisions
+```
+
+The plan, decisions and milestones are in [`documentation/WORKFLOW.md`](documentation/WORKFLOW.md).
+
+## Data and licences
+
+- `data/`, `models/`, videos and embeddings are never committed. Volunteer data stays on the collecting machine and is deleted at project end.
+- InsightFace pretrained models are licensed for **non-commercial research use only**.

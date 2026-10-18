@@ -1,0 +1,34 @@
+# SPYDER default configuration.
+# Override locally with configs/local.yaml (gitignored) or pass --config to any command.
+
+device: cpu # cpu | mps | cuda
+
+paths:
+  data_dir: data
+  models_dir: models
+  database: data/spyder.db
+
+recognition:
+  model: arcface_r100 # arcface_r100 | sface | adaface_ir101
+  quality_gate: 0.0 # minimum face quality; tuned on the validation split (E4)
+  enrolment_views: 1 # K augmented views of the reference photo (E3)
+
+matching:
+  target_fpir: 0.01 # false positive identification rate used to pick the threshold
+  threshold: null # filled by calibration (M5); null means not calibrated yet
+  top_r: 20
+
+live:
+  sample_fps: 5
+  alert_cooldown_s: 60
+
+storage:
+  evidence_retention_days: 7
+  index_cache_max_gb: 2.0
+  index_cache_max_age_days: 7
+
+api:
+  host: 127.0.0.1
+  port: 8000
+  cors_origins:
+    - http://localhost:5173

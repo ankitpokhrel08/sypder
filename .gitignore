@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+configs/local.yaml
+
+# Data, models, recordings — never committed
+data/
+models/
+recordings/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.npy
+*.faiss
+*.db
+*.sqlite
+
+# Experiment raw output (summaries in eval/results/*.csv are committed)
+eval/results/raw/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

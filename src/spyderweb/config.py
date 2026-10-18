@@ -1,0 +1,93 @@
+"""Typed application settings loaded from YAML.
+
+Every tunable value (thresholds, paths, fps, model choice) lives in configs/*.yaml,
+never as a constant in code.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
+LOCAL_CONFIG = PROJECT_ROOT / "configs" / "local.yaml"
+
+Device = Literal["cpu", "mps", "cuda"]
+ModelName = Literal["arcface_r100", "sface", "adaface_ir101"]
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class PathsConfig(_Section):
+    data_dir: Path = Path("data")
+    models_dir: Path = Path("models")
+    database: Path = Path("data/spyder.db")
+
+
+class RecognitionConfig(_Section):
+    model: ModelName = "arcface_r100"
+    quality_gate: float = Field(0.0, ge=0.0)
+    enrolment_views: int = Field(1, ge=1)
+
+
+class MatchingConfig(_Section):
+    target_fpir: float = Field(0.01, gt=0.0, lt=1.0)
+    threshold: float | None = Field(None, ge=-1.0, le=1.0)
+    top_r: int = Field(20, ge=1)
+
+
+class LiveConfig(_Section):
+    sample_fps: float = Field(5, gt=0)
+    alert_cooldown_s: float = Field(60, ge=0)
+
+
+class StorageConfig(_Section):
+    evidence_retention_days: int = Field(7, ge=0)
+    index_cache_max_gb: float = Field(2.0, gt=0)
+    index_cache_max_age_days: int = Field(7, ge=0)
+
+
+class ApiConfig(_Section):
+    host: str = "127.0.0.1"
+    port: int = Field(8000, ge=1, le=65535)
+    cors_origins: list[str] = ["http://localhost:5173"]
+
+
+class Settings(_Section):
+    device: Device = "cpu"
+    paths: PathsConfig = PathsConfig()
+    recognition: RecognitionConfig = RecognitionConfig()
+    matching: MatchingConfig = MatchingConfig()
+    live: LiveConfig = LiveConfig()
+    storage: StorageConfig = StorageConfig()
+    api: ApiConfig = ApiConfig()
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _read_yaml(path: Path) -> dict:
+    with path.open() as f:
+        return yaml.safe_load(f) or {}
+
+
+def load_settings(config_path: Path | None = None) -> Settings:
+    """Load settings from the default config, then local overrides, then an explicit file."""
+    data = _read_yaml(DEFAULT_CONFIG)
+    for override in (LOCAL_CONFIG, config_path):
+        if override is not None and override.exists():
+            data = _deep_merge(data, _read_yaml(override))
+    return Settings.model_validate(data)
