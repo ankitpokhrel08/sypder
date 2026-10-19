@@ -1,13 +1,14 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
-import { media } from '../../api/client'
+import { api, media } from '../../api/client'
+import type { CameraDevice } from '../../api/types'
 import { Button, PageHeader, SectionLabel } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { formatDuration } from '../../lib/format'
 import { useStore } from '../../state/context'
 import { onlineSources } from '../../state/selectors'
 
-type Panel = null | 'replay' | 'network'
+type Panel = null | 'replay' | 'camera' | 'network'
 
 export function CamerasPage() {
   const { state, actions } = useStore()
@@ -89,9 +90,10 @@ export function CamerasPage() {
           />
           <SourceOption
             title="● LAPTOP CAMERA"
-            description={hasLaptop ? 'Already connected.' : 'Built-in webcam. Shown as LIVE. macOS asks for camera access once.'}
+            description={hasLaptop ? 'Already connected.' : 'Built-in webcam (or pick another camera). Shown as LIVE.'}
             disabled={hasLaptop}
-            onClick={() => void actions.sources.add('live', 'mac', 'Laptop camera')}
+            active={panel === 'camera'}
+            onClick={() => setPanel(panel === 'camera' ? null : 'camera')}
           />
           <SourceOption
             title="◇ NETWORK CAMERA"
@@ -102,6 +104,7 @@ export function CamerasPage() {
           />
         </div>
         {panel === 'replay' && <ReplayPicker onDone={() => setPanel(null)} />}
+        {panel === 'camera' && <CameraPicker onDone={() => setPanel(null)} />}
         {panel === 'network' && <NetworkForm onDone={() => setPanel(null)} />}
       </section>
     </div>
@@ -136,6 +139,41 @@ function ReplayPicker({ onDone }: { onDone: () => void }) {
           <span className="font-mono text-[10px] text-silver-muted">{formatDuration(r.duration_s)}</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+function CameraPicker({ onDone }: { onDone: () => void }) {
+  const { actions } = useStore()
+  const [devices, setDevices] = useState<CameraDevice[] | null>(null)
+
+  useEffect(() => {
+    api.cameras().then(setDevices, () => setDevices([]))
+  }, [])
+
+  if (devices === null) return <p className="p-3 font-mono text-xs text-silver-muted">Looking for cameras…</p>
+  if (devices.length === 0) {
+    return <p className="border border-graphite-700 p-4 text-xs text-silver-muted">No camera found.</p>
+  }
+  return (
+    <div className="flex flex-col gap-1.5 border border-graphite-700 bg-void-raised p-3">
+      {devices.map((d) => (
+        <button
+          key={d.index}
+          type="button"
+          onClick={async () => {
+            await actions.sources.add('live', String(d.index), d.name)
+            onDone()
+          }}
+          className="flex cursor-pointer items-center justify-between gap-3 border border-graphite-700 px-3 py-2 text-left text-xs hover:border-signal"
+        >
+          <span>{d.name}</span>
+          <span className="font-mono text-[10px] text-silver-muted">
+            {d.built_in ? 'LAPTOP CAMERA' : d.virtual ? 'VIRTUAL' : `CAMERA ${d.index}`}
+          </span>
+        </button>
+      ))}
+      <p className="font-mono text-[10px] text-silver-muted">macOS asks for camera access the first time.</p>
     </div>
   )
 }

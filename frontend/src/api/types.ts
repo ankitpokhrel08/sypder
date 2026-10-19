@@ -66,6 +66,13 @@ export interface Recording {
 
 export type SourceKind = 'replay' | 'live' | 'network'
 
+export interface CameraDevice {
+  index: number
+  name: string
+  virtual: boolean
+  built_in: boolean
+}
+
 export interface Source {
   id: string
   name: string

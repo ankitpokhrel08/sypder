@@ -111,8 +111,10 @@ def open_source(
 
     `source_id` names the camera in alerts (e.g. CAM-01); defaults depend on the source.
     """
-    if spec == "mac":
-        return CaptureSource(0, sample_fps, source_id=source_id or "MAC-CAM")
+    if spec == "mac":  # the laptop's own camera, even if a virtual camera (OBS) is index 0
+        from spyderweb.sources.devices import built_in_camera_index
+
+        return CaptureSource(built_in_camera_index(), sample_fps, source_id=source_id or "MAC-CAM")
     if spec.isdigit():
         return CaptureSource(int(spec), sample_fps, source_id)
     if "://" in spec:

@@ -31,6 +31,19 @@ class SourceRequest(BaseModel):
     name: str = ""
 
 
+@router.get("/cameras")
+def cameras() -> list[dict]:
+    """Local cameras by name, with the built-in one marked (virtual cameras flagged)."""
+    from spyderweb.sources.devices import built_in_camera_index, list_cameras
+
+    devices = list_cameras()
+    built_in = built_in_camera_index(devices)
+    return [
+        {"index": d.index, "name": d.name, "virtual": d.is_virtual, "built_in": d.index == built_in}
+        for d in devices
+    ]
+
+
 @router.get("/sources")
 def list_sources(rt: Runtime = Depends(runtime)) -> list[dict]:
     return [rt.source_payload(s) for s in rt.sources.values()]

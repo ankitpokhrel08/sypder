@@ -6,6 +6,7 @@ import type {
   AlertStatus,
   AuditEntry,
   Calibration,
+  CameraDevice,
   ModelName,
   PhotoAnalysis,
   QuickScan,
@@ -96,6 +97,7 @@ export const api = {
     request<Scan>('POST', '/scans', { template_id: templateId, recording_ids: recordingIds }),
   scan: (id: string) => request<Scan>('GET', `/scans/${id}`),
 
+  cameras: () => request<CameraDevice[]>('GET', '/cameras'),
   sources: () => request<Source[]>('GET', '/sources'),
   addSource: (kind: SourceKind, target: string, name = '') =>
     request<Source>('POST', '/sources', { kind, target, name }),
