@@ -91,6 +91,8 @@ def serve(
         host=settings.api.host,
         port=settings.api.port,
         reload=reload,
+        # Live video and event streams never finish on their own; don't wait for them forever.
+        timeout_graceful_shutdown=3,
     )
 
 

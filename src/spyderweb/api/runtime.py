@@ -129,6 +129,7 @@ class Runtime:
         self._engine_lock = threading.Lock()
         self._next_source = 1
         self._alert_lock = threading.Lock()
+        self.closing = threading.Event()  # set on shutdown so open streams end
         self._next_alert = self.db.next_alert_number()
 
     # Paths ------------------------------------------------------------------------
@@ -581,5 +582,6 @@ class Runtime:
         }
 
     def shutdown(self) -> None:
+        self.closing.set()
         for source_id in list(self.sources):
             self.remove_source(source_id)

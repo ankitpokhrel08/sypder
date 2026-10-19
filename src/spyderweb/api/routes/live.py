@@ -100,7 +100,7 @@ async def stream(source_id: str, rt: Runtime = Depends(runtime)) -> StreamingRes
 
     async def frames():
         last = b""
-        while source_id in rt.sources:
+        while source_id in rt.sources and not rt.closing.is_set():
             jpeg = rt.sources[source_id].latest_jpeg
             if jpeg and jpeg is not last:
                 last = jpeg

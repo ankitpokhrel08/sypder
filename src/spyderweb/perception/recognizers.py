@@ -13,6 +13,25 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+COREML = "CoreMLExecutionProvider"
+
+
+def onnx_session(path: Path, providers: list[str]) -> ort.InferenceSession:
+    """ONNX Runtime session whose CoreML compilation is cached next to the model.
+
+    Without a cache directory CoreML compiles the model into a new temporary
+    folder on every start (~170 MB each for ArcFace) and never deletes it.
+    """
+    configured: list = []
+    for provider in providers:
+        if provider == COREML:
+            cache = path.parent / ".coreml-cache" / path.stem
+            cache.mkdir(parents=True, exist_ok=True)
+            configured.append((COREML, {"ModelCacheDirectory": str(cache)}))
+        else:
+            configured.append(provider)
+    return ort.InferenceSession(str(path), providers=configured)
+
 
 def _normalise(vectors: np.ndarray) -> np.ndarray:
     vectors = vectors.astype(np.float32).reshape(len(vectors), -1)
@@ -33,10 +52,10 @@ class ArcFaceRecognizer:
     """InsightFace ArcFace ONNX (RGB input, (x - 127.5) / 127.5)."""
 
     def __init__(self, path: Path, providers: list[str], name: str = "arcface_r50"):
-        from insightface.model_zoo import get_model
+        from insightface.model_zoo.arcface_onnx import ArcFaceONNX
 
         self.name = name
-        self._model = get_model(str(path), providers=providers)
+        self._model = ArcFaceONNX(model_file=str(path), session=onnx_session(path, providers))
         self._model.prepare(ctx_id=0)
         self.dim = int(self._model.output_shape[1])
         self.backend = self._model.session.get_providers()[0]
@@ -63,7 +82,7 @@ class AdaFaceRecognizer:
 
     def __init__(self, path: Path, providers: list[str], name: str = "adaface_ir101"):
         self.name = name
-        self._session = ort.InferenceSession(str(path), providers=providers)
+        self._session = onnx_session(path, providers)
         self._input = self._session.get_inputs()[0].name
         self.dim = 512
         self.backend = self._session.get_providers()[0]
