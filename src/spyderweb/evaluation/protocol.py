@@ -115,7 +115,8 @@ def outcome_for(probe: Probe, ranked: list[RankedTrack], gallery_ids: set[str]) 
                 best,
                 true_rank=rank,
                 true_score=track.score,
-                probe_quality=track.record.quality,  # quality of the matching footage face
+                probe_quality=track.record.quality,
+                true_yaw_deg=track.record.yaw_deg,
                 subgroup=probe.subgroup,
             )
     return SearchOutcome(probe.probe_id, True, best, subgroup=probe.subgroup)

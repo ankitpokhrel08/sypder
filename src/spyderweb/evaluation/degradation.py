@@ -84,26 +84,20 @@ class Sweep:
     parameter: str  # a Degradation field, or "interocular_px" (converted to scale per clip)
     levels: list[float]
 
+    def degradation_at(
+        self, level: float, clean_interocular_px: float | None = None
+    ) -> Degradation:
+        if self.parameter == "interocular_px":
+            if clean_interocular_px is None:
+                raise ValueError("interocular sweeps need the clip's clean interocular distance")
+            return replace(CLEAN, scale=scale_for_interocular(clean_interocular_px, level))
+        value = int(level) if self.parameter in ("motion_blur_px", "jpeg_quality") else level
+        return replace(CLEAN, **{self.parameter: value})
+
     def degradations(
         self, clean_interocular_px: float | None = None
     ) -> list[tuple[float, Degradation]]:
-        result = []
-        for level in self.levels:
-            if self.parameter == "interocular_px":
-                if clean_interocular_px is None:
-                    raise ValueError(
-                        "interocular sweeps need the clip's clean interocular distance"
-                    )
-                degradation = replace(
-                    CLEAN, scale=scale_for_interocular(clean_interocular_px, level)
-                )
-            else:
-                value = (
-                    int(level) if self.parameter in ("motion_blur_px", "jpeg_quality") else level
-                )
-                degradation = replace(CLEAN, **{self.parameter: value})
-            result.append((level, degradation))
-        return result
+        return [(level, self.degradation_at(level, clean_interocular_px)) for level in self.levels]
 
 
 def load_sweeps(path: Path) -> list[Sweep]:

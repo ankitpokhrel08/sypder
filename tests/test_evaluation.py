@@ -29,7 +29,10 @@ from spyderweb.retrieval.threshold import calibrate, min_searches_for
 
 
 def mated(rank, score, quality=0.5, group="f"):
-    return SearchOutcome("m", True, score, rank, score, quality, {"gender": group})
+    return SearchOutcome(
+        "m", True, score, true_rank=rank, true_score=score, probe_quality=quality,
+        subgroup={"gender": group},
+    )  # fmt: skip
 
 
 def non_mated(best):

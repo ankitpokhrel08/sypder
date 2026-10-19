@@ -241,7 +241,7 @@ def scan(
     from spyderweb.enrolment.service import template_for
     from spyderweb.enrolment.template import NoFaceError, build_template
     from spyderweb.perception.engine import load_image
-    from spyderweb.retrieval.search import search_tracks
+    from spyderweb.retrieval.search import outcome_summary, search_tracks
     from spyderweb.retrieval.threshold import threshold_for
 
     if (subject is None) == (photo is None):
@@ -280,11 +280,7 @@ def scan(
     )
     _print_result(result, label)
 
-    outcome = (
-        f"{len(result.candidates)} candidate(s) · best {result.best_score:.2f}"
-        if result.candidates
-        else f"No match · {result.faces_searched} faces · closest {result.best_score or 0:.2f}"
-    )
+    outcome = outcome_summary(result)
     db.log(
         operator,
         "Search",
@@ -389,6 +385,9 @@ def calibrate(
         list[float] | None, typer.Option(help="Target FPIR(s). Default: 0.001, 0.01, 0.05.")
     ] = None,
     model: ModelOption = None,
+    allow_unreliable: Annotated[
+        bool, typer.Option(help="Save thresholds even with too few non-mated searches.")
+    ] = False,
     config_path: ConfigOption = None,
 ) -> None:
     """Set match thresholds from non-mated searches on the validation split (WORKFLOW §7.3)."""
@@ -396,7 +395,7 @@ def calibrate(
     from spyderweb.evaluation.metrics import fnir
     from spyderweb.evaluation.protocol import build_gallery, probes_for, run_protocol
     from spyderweb.retrieval.threshold import calibrate as compute
-    from spyderweb.retrieval.threshold import save_calibration
+    from spyderweb.retrieval.threshold import min_searches_for, save_calibration
 
     settings = load_settings(config_path)
     paths = settings.paths
@@ -424,13 +423,16 @@ def calibrate(
         console.print("[red]No non-mated searches: add withheld volunteers or distractors.[/red]")
         raise typer.Exit(code=1)
 
-    table = Table("Target FPIR", "Threshold", "Non-mated searches", "Reliable", "FNIR (val)")
+    table = Table("Target FPIR", "Threshold", "Non-mated searches", "Status", "FNIR (val)")
     for target in fpir or [0.001, 0.01, 0.05]:
         result = compute(non_mated, target, engine.model_name, settings.recognition.quality_gate)
-        save_calibration(paths.resolve(paths.calibration_file), result)
+        if result.reliable or allow_unreliable:
+            save_calibration(paths.resolve(paths.calibration_file), result)
+            status = "saved" if result.reliable else "[yellow]saved, unreliable[/yellow]"
+        else:
+            status = f"[yellow]not saved: need ≥ {min_searches_for(target)} searches[/yellow]"
         table.add_row(
-            f"{target:g}", f"{result.threshold:.3f}", str(result.non_mated_searches),
-            "yes" if result.reliable else "[yellow]too few[/yellow]",
+            f"{target:g}", f"{result.threshold:.3f}", str(result.non_mated_searches), status,
             f"{fnir(run.outcomes, result.threshold):.1%}",
         )  # fmt: skip
     console.print(table)
@@ -438,7 +440,7 @@ def calibrate(
         console.print(
             f"[dim]{len(run.skipped_probes)} probe photo(s) had no detectable face.[/dim]"
         )
-    console.print(f"Saved to {paths.calibration_file}")
+    console.print(f"Thresholds file: {paths.calibration_file}")
 
 
 # Live -----------------------------------------------------------------------
@@ -494,7 +496,7 @@ def watch(
 
     names = {s.id: s.name for s in db.list_subjects()} | {"QUICK-SCAN": "(unsaved photo)"}
 
-    def on_alert(event: AlertEvent, alert: LiveAlert) -> None:
+    def on_alert(event: AlertEvent, alert: LiveAlert, *_: object) -> None:
         who = f"{alert.subject_id} · {names.get(alert.subject_id, '')}"
         if event is AlertEvent.RAISED:
             console.print(

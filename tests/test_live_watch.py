@@ -82,7 +82,7 @@ def test_one_alert_per_pass_and_nothing_stored_for_strangers(setup, tmp_path):
     }
     events = []
     watch = LiveWatch(
-        FakeEngine(script), watchlist, db, settings, on_alert=lambda e, a: events.append(e)
+        FakeEngine(script), watchlist, db, settings, on_alert=lambda e, *_: events.append(e)
     )
 
     stats = watch.run(FakeSource(10))

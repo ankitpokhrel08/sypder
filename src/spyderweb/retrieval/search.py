@@ -48,7 +48,16 @@ def search_tracks(
                 score=s,
                 quality=r.quality,
                 rank=rank,
+                bbox=r.bbox,
             )
             for rank, (s, r) in enumerate(passing, start=1)
         ],
     )
+
+
+def outcome_summary(result: SearchResult) -> str:
+    """One line for the activity log."""
+    if result.candidates:
+        return f"{len(result.candidates)} candidate(s) · best {result.best_score:.2f}"
+    closest = result.best_score or 0.0
+    return f"No match · {result.faces_searched} faces · closest {closest:.2f}"

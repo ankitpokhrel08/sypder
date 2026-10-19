@@ -91,3 +91,16 @@ def test_index_save_and_load_round_trip(tmp_path, subject):
     assert len(loaded) == 1
     assert loaded.records[0] == index.records[0]
     assert loaded.search(subject.vector, k=1)[0][0] == pytest.approx(0.5, abs=1e-4)
+
+
+def test_index_takes_its_size_from_the_first_face_and_handles_empty(tmp_path):
+    index = FaceIndex()
+    add(index, unit(rng.normal(size=128)), track=1, frame=0)
+    assert index.dim == 128
+    with pytest.raises(ValueError):
+        add(index, unit(rng.normal(size=512)), track=2, frame=1)
+
+    empty = FaceIndex()
+    empty.save(tmp_path / "empty")
+    assert len(FaceIndex.load(tmp_path / "empty")) == 0
+    assert FaceIndex.load(tmp_path / "empty").search(unit(rng.normal(size=128)), k=5) == []

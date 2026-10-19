@@ -21,7 +21,8 @@ class SearchOutcome:
     best_score: float | None  # top-1 score over all tracks (None if footage had no faces)
     true_rank: int | None = None  # 1-based rank of the best track of the true identity
     true_score: float | None = None  # score of that track
-    probe_quality: float | None = None
+    probe_quality: float | None = None  # quality of the matching footage face
+    true_yaw_deg: float | None = None  # head yaw of the matching footage face (pose analysis)
     subgroup: dict[str, str] | None = None
 
 

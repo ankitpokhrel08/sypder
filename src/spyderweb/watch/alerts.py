@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -53,9 +54,16 @@ def _better(score: float, quality: float, alert: LiveAlert) -> bool:
 
 
 class AlertManager:
-    def __init__(self, cooldown_s: float, first_alert_number: int = 1):
+    def __init__(
+        self,
+        cooldown_s: float,
+        first_alert_number: int = 1,
+        next_number: Callable[[], int] | None = None,
+    ):
+        """`next_number` lets several sources share one alert-number sequence."""
         self.cooldown_s = cooldown_s
-        self._next_number = first_alert_number
+        self._counter = first_alert_number
+        self._next_number_fn = next_number
         self._by_track: dict[tuple[str, int, str], LiveAlert] = {}
         self._latest: dict[tuple[str, str], LiveAlert] = {}  # (subject, source) -> newest alert
 
@@ -98,9 +106,15 @@ class AlertManager:
             return AlertEvent.UPDATED, alert
         return None, alert
 
+    def _take_number(self) -> int:
+        number = self._counter
+        self._counter += 1
+        return number
+
     def _raise(self, subject_id, source_id, timestamp_s, score, quality, frame_index) -> LiveAlert:
+        number = self._next_number_fn() if self._next_number_fn else self._take_number()
         alert = LiveAlert(
-            alert_id=f"ALT-{self._next_number:04d}",
+            alert_id=f"ALT-{number:04d}",
             subject_id=subject_id,
             source_id=source_id,
             raised_at=datetime.now().isoformat(timespec="seconds"),
@@ -110,6 +124,5 @@ class AlertManager:
             best_quality=quality,
             best_frame_index=frame_index,
         )
-        self._next_number += 1
         self._latest[(subject_id, source_id)] = alert
         return alert

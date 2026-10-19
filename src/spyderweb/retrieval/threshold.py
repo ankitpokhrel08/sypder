@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -27,6 +27,8 @@ class Calibration:
     non_mated_searches: int
     reliable: bool  # enough searches to estimate this FPIR
     calibrated_at: str
+    # Evenly spaced quantiles of the non-mated scores, for the UI's "how strangers score" chart.
+    scores_sample: list[float] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,7 @@ def calibrate(
         non_mated_searches=int(scores.size),
         reliable=scores.size >= min_searches_for(target_fpir),
         calibrated_at=datetime.now().isoformat(timespec="seconds"),
+        scores_sample=[round(float(v), 4) for v in np.quantile(scores, np.linspace(0, 1, 501))],
     )
 
 
@@ -93,6 +96,7 @@ def threshold_for(
     gate = settings.recognition.quality_gate
     path = settings.paths.resolve(settings.paths.calibration_file)
     calibration = load_calibrations(path).get(_key((model, fpir, gate)))
-    if calibration:
+    # An unreliable calibration (too few non-mated searches) is never used for matching.
+    if calibration and calibration.reliable:
         return ThresholdInfo(calibration.threshold, "calibrated", calibration)
     return ThresholdInfo(settings.matching.provisional_thresholds.get(model, 0.36), "provisional")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,7 +17,10 @@ class WatchMatch:
 
 
 class Watchlist:
+    """Thread-safe: the API arms/disarms while live sources match in other threads."""
+
     def __init__(self, templates: list[Template] | None = None):
+        self._lock = threading.RLock()
         self._ids: list[str] = []
         self._matrix: np.ndarray | None = None  # (n, dim); dim set by the first template
         for template in templates or []:
@@ -31,6 +35,10 @@ class Watchlist:
 
     def arm(self, template: Template) -> None:
         """Start watching for a template (re-arming replaces the old vector)."""
+        with self._lock:
+            self._arm(template)
+
+    def _arm(self, template: Template) -> None:
         self.disarm(template.template_id)
         row = template.vector.astype(np.float32).reshape(1, -1)
         if self._matrix is not None and self._matrix.shape[1] != row.shape[1]:
@@ -38,7 +46,15 @@ class Watchlist:
         self._ids.append(template.template_id)
         self._matrix = row if self._matrix is None else np.vstack([self._matrix, row])
 
+    def clear(self) -> None:
+        with self._lock:
+            self._ids, self._matrix = [], None
+
     def disarm(self, template_id: str) -> None:
+        with self._lock:
+            self._disarm(template_id)
+
+    def _disarm(self, template_id: str) -> None:
         if template_id in self._ids and self._matrix is not None:
             i = self._ids.index(template_id)
             self._ids.pop(i)
@@ -46,8 +62,9 @@ class Watchlist:
 
     def best_match(self, embedding: np.ndarray) -> WatchMatch | None:
         """The closest armed template, whatever its score; None if nothing is armed."""
-        if not self._ids or self._matrix is None:
-            return None
-        scores = self._matrix @ embedding.astype(np.float32)
-        i = int(np.argmax(scores))
-        return WatchMatch(self._ids[i], float(scores[i]))
+        with self._lock:
+            if not self._ids or self._matrix is None:
+                return None
+            scores = self._matrix @ embedding.astype(np.float32)
+            i = int(np.argmax(scores))
+            return WatchMatch(self._ids[i], float(scores[i]))

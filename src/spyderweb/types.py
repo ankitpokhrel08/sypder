@@ -48,6 +48,7 @@ class TrackCandidate:
     score: float  # max cosine similarity over the track's frames
     quality: float
     rank: int
+    bbox: BBox = (0, 0, 0, 0)  # face box in the best frame
 
 
 @dataclass(frozen=True)
