@@ -9,6 +9,11 @@ paths: # relative paths are resolved from the project root
   database: data/spyder.db
   index_cache_dir: data/cache/indexes
   calibration_file: data/calibration.json
+  gallery_dir: data/gallery # consented volunteers (see spyderweb/evaluation/gallery.py)
+  distractors_dir: data/distractors # face photos of people not in the gallery
+  tinyface_dir: data/benchmarks/tinyface
+  split_file: eval/protocols/split.json # frozen validation/test split (committed)
+  results_dir: eval/results
 
 recognition:
   model: arcface_r50 # arcface_r50 | sface | adaface_ir101

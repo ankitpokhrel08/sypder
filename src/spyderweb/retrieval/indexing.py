@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from spyderweb.config import Settings
+from spyderweb.evaluation.degradation import Degradation, yaw_proxy
 from spyderweb.perception.engine import FaceEngine
 from spyderweb.retrieval.index import FaceIndex
 from spyderweb.sources.video import file_fingerprint, sample_frames, video_info
@@ -35,6 +36,7 @@ def index_video(
     path: Path,
     settings: Settings,
     progress: Progress | None = None,
+    degradation: Degradation | None = None,
 ) -> tuple[FaceIndex, IndexStats]:
     info = video_info(path)
     expected_frames = max(1, int(info.duration_s * settings.scan.sample_fps))
@@ -45,7 +47,8 @@ def index_video(
     started = time.perf_counter()
 
     for frame in sample_frames(path, settings.scan.sample_fps):
-        faces = engine.analyze(frame.image)
+        image = degradation.apply(frame.image, frame.index) if degradation else frame.image
+        faces = engine.analyze(image)
         ids = tracker.update([f.bbox for f in faces], frame.timestamp_s)
         for face, track_id in zip(faces, ids, strict=True):
             found += 1
@@ -61,6 +64,8 @@ def index_video(
                 track_id=track_id,
                 bbox=face.bbox,
                 quality=face.quality,
+                interocular_px=face.interocular_px,
+                yaw_deg=yaw_proxy(face.landmarks),
             )
         frames += 1
         if progress:
@@ -70,11 +75,14 @@ def index_video(
     return index, stats
 
 
-def cache_key(path: Path, settings: Settings) -> str:
+def cache_key(
+    path: Path, settings: Settings, model: str, degradation: Degradation | None = None
+) -> str:
     rec, scan = settings.recognition, settings.scan
+    label = degradation.label() if degradation else "clean"
     return (
-        f"{file_fingerprint(path)}_{rec.model}_fps{scan.sample_fps:g}"
-        f"_gate{rec.quality_gate:g}_det{rec.det_size}"
+        f"{file_fingerprint(path)}_{model}_fps{scan.sample_fps:g}"
+        f"_gate{rec.quality_gate:g}_det{rec.det_size}_{label}"
     )
 
 
@@ -83,13 +91,15 @@ def load_or_index(
     path: Path,
     settings: Settings,
     progress: Progress | None = None,
+    degradation: Degradation | None = None,
 ) -> tuple[FaceIndex, IndexStats]:
-    folder = settings.paths.resolve(settings.paths.index_cache_dir) / cache_key(path, settings)
+    key = cache_key(path, settings, engine.model_name, degradation)
+    folder = settings.paths.resolve(settings.paths.index_cache_dir) / key
     if folder.exists():
         index = FaceIndex.load(folder)
         tracks = len({(r.source_id, r.track_id) for r in index.records})
         return index, IndexStats(0, len(index), 0, tracks, 0.0, from_cache=True)
 
-    index, stats = index_video(engine, path, settings, progress)
+    index, stats = index_video(engine, path, settings, progress, degradation)
     index.save(folder)
     return index, stats

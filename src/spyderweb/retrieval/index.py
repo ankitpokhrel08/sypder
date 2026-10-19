@@ -26,6 +26,8 @@ class FaceRecord:
     track_id: int
     bbox: BBox
     quality: float
+    interocular_px: float = 0.0
+    yaw_deg: float = 0.0
 
 
 class FaceIndex:

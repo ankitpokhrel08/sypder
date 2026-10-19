@@ -353,6 +353,94 @@ def gc(config_path: ConfigOption = None) -> None:
         console.print(f"  [dim]{path}[/dim]")
 
 
+# Evaluation -----------------------------------------------------------------
+
+
+@app.command()
+def split(
+    validation: Annotated[float, typer.Option(help="Fraction of volunteers for validation.")] = 0.3,
+    withheld: Annotated[float, typer.Option(help="Fraction withheld as non-mated probes.")] = 0.3,
+    seed: Annotated[int, typer.Option(help="Random seed.")] = 0,
+    config_path: ConfigOption = None,
+) -> None:
+    """Create the frozen validation/test split of the volunteer gallery (once)."""
+    from spyderweb.evaluation.gallery import load_gallery, make_split, save_split
+
+    settings = load_settings(config_path)
+    paths = settings.paths
+    volunteers = load_gallery(paths.resolve(paths.gallery_dir))
+    if len(volunteers) < 4:
+        console.print(f"[red]Need at least 4 volunteers in {paths.gallery_dir}.[/red]")
+        raise typer.Exit(code=1)
+    result = make_split([v.identity for v in volunteers], validation, withheld, seed)
+    try:
+        save_split(paths.resolve(paths.split_file), result)
+    except FileExistsError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(code=1) from error
+    for name in ("validation", "test"):
+        part = result.part(name)
+        console.print(f"{name}: {len(part.gallery)} in gallery · {len(part.withheld)} withheld")
+
+
+@app.command()
+def calibrate(
+    fpir: Annotated[
+        list[float] | None, typer.Option(help="Target FPIR(s). Default: 0.001, 0.01, 0.05.")
+    ] = None,
+    model: ModelOption = None,
+    config_path: ConfigOption = None,
+) -> None:
+    """Set match thresholds from non-mated searches on the validation split (WORKFLOW §7.3)."""
+    from spyderweb.evaluation.gallery import load_distractors, load_gallery, load_split
+    from spyderweb.evaluation.metrics import fnir
+    from spyderweb.evaluation.protocol import build_gallery, probes_for, run_protocol
+    from spyderweb.retrieval.threshold import calibrate as compute
+    from spyderweb.retrieval.threshold import save_calibration
+
+    settings = load_settings(config_path)
+    paths = settings.paths
+    split_path = paths.resolve(paths.split_file)
+    if not split_path.exists():
+        console.print("[red]No split yet. Run: uv run spyderweb split[/red]")
+        raise typer.Exit(code=1)
+
+    engine = _engine(settings, model)
+    volunteers = load_gallery(paths.resolve(paths.gallery_dir))
+    part = load_split(split_path).validation
+    probes = probes_for(
+        volunteers, load_split(split_path), "validation",
+        load_distractors(paths.resolve(paths.distractors_dir)),
+    )  # fmt: skip
+    with console.status("Indexing validation clips…"):
+        gallery = build_gallery(engine, volunteers, part.gallery, settings)
+    with console.status(f"Searching {len(probes)} probes…"):
+        run = run_protocol(engine, probes, gallery, settings.recognition.enrolment_views)
+
+    non_mated = [
+        o.best_score if o.best_score is not None else -1.0 for o in run.outcomes if not o.mated
+    ]
+    if not non_mated:
+        console.print("[red]No non-mated searches: add withheld volunteers or distractors.[/red]")
+        raise typer.Exit(code=1)
+
+    table = Table("Target FPIR", "Threshold", "Non-mated searches", "Reliable", "FNIR (val)")
+    for target in fpir or [0.001, 0.01, 0.05]:
+        result = compute(non_mated, target, engine.model_name, settings.recognition.quality_gate)
+        save_calibration(paths.resolve(paths.calibration_file), result)
+        table.add_row(
+            f"{target:g}", f"{result.threshold:.3f}", str(result.non_mated_searches),
+            "yes" if result.reliable else "[yellow]too few[/yellow]",
+            f"{fnir(run.outcomes, result.threshold):.1%}",
+        )  # fmt: skip
+    console.print(table)
+    if run.skipped_probes:
+        console.print(
+            f"[dim]{len(run.skipped_probes)} probe photo(s) had no detectable face.[/dim]"
+        )
+    console.print(f"Saved to {paths.calibration_file}")
+
+
 # Live -----------------------------------------------------------------------
 
 

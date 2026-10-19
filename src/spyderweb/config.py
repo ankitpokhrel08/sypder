@@ -32,6 +32,11 @@ class PathsConfig(_Section):
     database: Path = Path("data/spyder.db")
     index_cache_dir: Path = Path("data/cache/indexes")
     calibration_file: Path = Path("data/calibration.json")
+    gallery_dir: Path = Path("data/gallery")
+    distractors_dir: Path = Path("data/distractors")
+    tinyface_dir: Path = Path("data/benchmarks/tinyface")
+    split_file: Path = Path("eval/protocols/split.json")
+    results_dir: Path = Path("eval/results")
 
     def resolve(self, path: Path) -> Path:
         return path if path.is_absolute() else PROJECT_ROOT / path
