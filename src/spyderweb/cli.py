@@ -78,7 +78,13 @@ def serve(
     reload: Annotated[bool, typer.Option(help="Auto-reload on code changes.")] = False,
 ) -> None:
     """Run the API server."""
+    import os
+
+    from spyderweb.config import CONFIG_ENV
+
     settings = load_settings(config_path)
+    if config_path is not None:  # the app is built in uvicorn's process; pass the file along
+        os.environ[CONFIG_ENV] = str(config_path.resolve())
     uvicorn.run(
         "spyderweb.api.app:create_app",
         factory=True,

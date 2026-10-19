@@ -1,6 +1,7 @@
-import { Silhouette } from '../../components/Silhouette'
+import { media } from '../../api/client'
+import type { Subject } from '../../api/types'
+import { Photo } from '../../components/Photo'
 import { cn } from '../../lib/cn'
-import type { Subject } from '../../types'
 
 /** Round avatar with a solid amber ring when recently seen, dashed grey while watching. */
 export function SubjectStatusRing({ subject, size = 'h-12 w-12' }: { subject: Subject; size?: string }) {
@@ -14,7 +15,7 @@ export function SubjectStatusRing({ subject, size = 'h-12 w-12' }: { subject: Su
       )}
     >
       <span className="relative block h-full w-full overflow-hidden rounded-full bg-graphite-800">
-        <Silhouette shape="avatar" head={subject.tone.head} body={subject.tone.body} />
+        <Photo src={media.subjectPhoto(subject.id)} alt={subject.name} shape="avatar" grayscale />
       </span>
     </span>
   )

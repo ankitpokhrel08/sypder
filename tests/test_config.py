@@ -28,3 +28,10 @@ def test_unknown_key_is_rejected(tmp_path: Path):
 
     with pytest.raises(ValidationError):
         load_settings(override)
+
+
+def test_config_file_from_environment(tmp_path: Path, monkeypatch):
+    override = tmp_path / "env.yaml"
+    override.write_text("matching:\n  top_r: 7\n")
+    monkeypatch.setenv("SPYDER_CONFIG", str(override))
+    assert load_settings().matching.top_r == 7

@@ -46,7 +46,7 @@ def add_source(
         if recording is None:
             raise not_found("Recording")
         spec = recording.path
-        name = body.name or f"{recording.camera or 'REPLAY'} · {recording.name}"
+        name = body.name or recording.name
     else:
         name = body.name or ("Laptop camera" if body.kind == "live" else body.target)
     state = rt.add_source(body.kind, spec, name)

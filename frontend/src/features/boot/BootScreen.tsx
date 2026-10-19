@@ -2,15 +2,34 @@ import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 
+import { api } from '../../api/client'
+import type { SystemInfo } from '../../api/types'
 import mark from '../../assets/spyder-mark.png'
 import wordmark from '../../assets/spyder-wordmark.png'
 import { SectionLabel } from '../../components/ui'
-import { CAMERAS } from '../../data/mock'
+import { modelLabel } from '../../lib/matching'
 import { useStore } from '../../state/context'
-import { onlineCameraCount } from '../../state/selectors'
 
 /** When each system check appears; the sign-in form appears with the last one. */
 const CHECK_TIMES_MS = [1500, 1850, 2200, 2550, 3000]
+
+type Check = { label: string; value: string; ok: boolean }
+
+function checksFor(system: SystemInfo | null, error: string | null): Check[] {
+  if (error) return [{ label: 'BACKEND', value: 'OFFLINE — run make backend', ok: false }]
+  if (!system) return [{ label: 'BACKEND', value: 'CONNECTING…', ok: true }]
+  const installed = system.models_installed[system.model]
+  return [
+    { label: 'FACE DETECTOR', value: 'ONLINE', ok: true },
+    {
+      label: 'RECOGNITION MODEL',
+      value: installed ? `${modelLabel(system.model).toUpperCase()} READY` : 'NOT INSTALLED',
+      ok: installed,
+    },
+    { label: 'CAMERAS', value: `${system.sources_online} / ${system.sources_total}`, ok: true },
+    { label: 'WATCHLIST', value: `${system.subjects} SUBJECTS`, ok: true },
+  ]
+}
 
 export function BootScreen() {
   const { state, actions } = useStore()
@@ -18,6 +37,12 @@ export function BootScreen() {
   const reduceMotion = useReducedMotion()
   const [step, setStep] = useState(reduceMotion ? CHECK_TIMES_MS.length : 0)
   const [operator, setOperator] = useState('op.ankit')
+  const [system, setSystem] = useState<SystemInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    api.system().then(setSystem, (e: Error) => setError(e.message))
+  }, [])
 
   useEffect(() => {
     if (reduceMotion) return
@@ -27,20 +52,17 @@ export function BootScreen() {
 
   if (state.operator) return <Navigate to="/" replace />
 
-  const checks: [string, string][] = [
-    ['FACE DETECTOR', 'ONLINE'],
-    ['RECOGNITION MODEL', `${state.settings.model.toUpperCase()} READY`],
-    ['CAMERAS', `${onlineCameraCount(state)} / ${CAMERAS.length}`],
-    ['WATCHLIST', `${state.subjects.length} SUBJECTS`],
-  ]
-
-  const signIn = () => {
+  const signIn = async () => {
     if (!operator.trim()) {
-      actions.showToast('Enter an operator ID')
+      actions.toast('Enter an operator ID')
       return
     }
-    actions.signIn(operator.trim())
-    navigate('/')
+    try {
+      await actions.signIn(operator.trim())
+      navigate('/')
+    } catch {
+      // the store already showed the error
+    }
   }
 
   return (
@@ -60,12 +82,16 @@ export function BootScreen() {
       />
 
       <div className="flex min-h-[110px] w-[380px] max-w-[90vw] flex-col gap-2 font-mono text-xs tracking-[.08em]">
-        {checks.slice(0, step).map(([label, ok]) => (
-          <div key={label} className="flex animate-fade-in justify-between gap-3">
-            <span>{label}</span>
-            <span className="text-confirmed">✓ {ok}</span>
-          </div>
-        ))}
+        {checksFor(system, error)
+          .slice(0, step)
+          .map((check) => (
+            <div key={check.label} className="flex animate-fade-in justify-between gap-3">
+              <span>{check.label}</span>
+              <span className={check.ok ? 'text-confirmed' : 'text-signal'}>
+                {check.ok ? '✓' : '✕'} {check.value}
+              </span>
+            </div>
+          ))}
       </div>
 
       {step >= CHECK_TIMES_MS.length && (
@@ -73,7 +99,7 @@ export function BootScreen() {
           className="flex w-[380px] max-w-[90vw] animate-fade-in flex-col gap-3"
           onSubmit={(e) => {
             e.preventDefault()
-            signIn()
+            void signIn()
           }}
         >
           <SectionLabel>// OPERATOR SIGN-IN</SectionLabel>
@@ -88,7 +114,8 @@ export function BootScreen() {
             />
             <button
               type="submit"
-              className="h-11 cursor-pointer cut-tr-10 bg-signal px-[18px] font-display text-[11px] tracking-[.14em] text-lens shadow-signal-strong hover:bg-signal-bright active:bg-signal-deep"
+              disabled={Boolean(error)}
+              className="h-11 cursor-pointer cut-tr-10 bg-signal px-[18px] font-display text-[11px] tracking-[.14em] text-lens shadow-signal-strong hover:bg-signal-bright active:bg-signal-deep disabled:cursor-not-allowed disabled:opacity-40"
             >
               AUTHENTICATE
             </button>

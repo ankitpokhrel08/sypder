@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { Silhouette } from '../../components/Silhouette'
+import { media } from '../../api/client'
+import type { Subject } from '../../api/types'
+import { Photo } from '../../components/Photo'
 import { Button, FilterChip, PageHeader, Tag } from '../../components/ui'
 import { cn } from '../../lib/cn'
+import { formatTimestamp } from '../../lib/format'
 import { useStore } from '../../state/context'
-import type { Subject } from '../../types'
 import { statusStyle } from './status'
 
 const FILTERS = ['All', 'Recently seen', 'Watching', 'Has alerts'] as const
@@ -14,7 +16,7 @@ type Filter = (typeof FILTERS)[number]
 function matchesFilter(subject: Subject, filter: Filter): boolean {
   if (filter === 'Recently seen') return subject.status === 'seen'
   if (filter === 'Watching') return subject.status === 'watching'
-  if (filter === 'Has alerts') return subject.alertCount > 0
+  if (filter === 'Has alerts') return subject.alert_count > 0
   return true
 }
 
@@ -68,7 +70,9 @@ export function WatchlistPage() {
 
       {subjects.length === 0 && (
         <div className="border border-dashed border-graphite-600 p-10 text-center font-mono text-xs text-silver-muted">
-          No subjects match “{query}”.
+          {state.subjects.length === 0
+            ? 'The watchlist is empty. Add a subject from one photo.'
+            : `No subjects match “${query}”.`}
         </div>
       )}
     </div>
@@ -84,7 +88,7 @@ function SubjectCard({ subject, onOpen }: { subject: Subject; onOpen: () => void
       className="flex cursor-pointer cut-tr-12 flex-col border border-graphite-700 bg-graphite-900/80 text-left hover:border-silver-muted hover:bg-graphite-800"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-hatch">
-        <Silhouette shape="card" head={subject.tone.head} body={subject.tone.body} />
+        <Photo src={media.subjectPhoto(subject.id)} alt={subject.name} shape="card" grayscale />
         <span
           className={cn(
             'absolute top-2 left-2 border bg-void/80 px-[7px] py-0.5 font-mono text-[10px] tracking-[.08em]',
@@ -97,7 +101,7 @@ function SubjectCard({ subject, onOpen }: { subject: Subject; onOpen: () => void
       </div>
       <div className="flex flex-col gap-2 px-3.5 pt-3 pb-3.5">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold">{subject.name}</span>
+          <span className="truncate text-sm font-semibold">{subject.name}</span>
           <span className="font-mono text-[10px] text-silver-muted">{subject.id}</span>
         </div>
         <div className="flex flex-wrap gap-[5px]">
@@ -107,10 +111,10 @@ function SubjectCard({ subject, onOpen }: { subject: Subject; onOpen: () => void
         </div>
         <div className="flex justify-between border-t border-graphite-700 pt-2 font-mono text-[10px] text-silver-muted">
           <span>
-            LAST SEEN <b className="font-medium text-silver">{subject.lastSeen}</b>
+            LAST SEEN <b className="font-medium text-silver">{formatTimestamp(subject.last_seen)}</b>
           </span>
           <span>
-            ALERTS <b className="font-medium text-silver">{subject.alertCount}</b>
+            ALERTS <b className="font-medium text-silver">{subject.alert_count}</b>
           </span>
         </div>
       </div>

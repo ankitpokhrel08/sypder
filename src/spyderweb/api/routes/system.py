@@ -101,3 +101,14 @@ def calibration(rt: Runtime = Depends(runtime)) -> dict:
         ],
         "non_mated_scores": next((c.scores_sample for c in entries if c.scores_sample), []),
     }
+
+
+class SignIn(BaseModel):
+    operator: str = Field(min_length=1, max_length=40)
+
+
+@router.post("/signin")
+def sign_in(body: SignIn, rt: Runtime = Depends(runtime)) -> dict:
+    """Operators identify themselves so every later action is attributed in the log."""
+    rt.db.log(body.operator.strip(), "Sign in", "—", "Operator session started")
+    return {"operator": body.operator.strip()}

@@ -6,14 +6,12 @@ import type { AppActions } from './store'
 export interface Store {
   state: AppState
   actions: AppActions
-  /** Match threshold for the current target false-alarm rate. */
-  threshold: number
 }
 
 export const StoreContext = createContext<Store | null>(null)
 
-export function useStore(): Store {
+export function useStore(): Store & { threshold: number } {
   const store = useContext(StoreContext)
   if (!store) throw new Error('useStore must be used inside <StoreProvider>')
-  return store
+  return { ...store, threshold: store.state.system?.threshold ?? 0 }
 }

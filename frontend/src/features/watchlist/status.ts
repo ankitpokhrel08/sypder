@@ -1,4 +1,6 @@
-import type { AlertStatus, SubjectStatus } from '../../types'
+import type { AlertStatus, Subject } from '../../api/types'
+
+type SubjectStatus = Subject['status']
 
 export function statusStyle(status: SubjectStatus) {
   return status === 'seen'

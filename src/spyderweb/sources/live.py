@@ -29,11 +29,13 @@ class LiveSource(Protocol):
 class ReplaySource:
     """A recorded video played as if it were live (shown as REPLAY in the UI)."""
 
-    def __init__(self, path: Path, sample_fps: float, realtime: bool = True):
+    def __init__(
+        self, path: Path, sample_fps: float, realtime: bool = True, source_id: str | None = None
+    ):
         self.path = path
         self.sample_fps = sample_fps
         self.realtime = realtime
-        self.source_id = path.name
+        self.source_id = source_id or path.name
         self._stopped = False
 
     def frames(self) -> Iterator[Frame]:
@@ -102,15 +104,20 @@ class CaptureSource:
         self._capture.release()
 
 
-def open_source(spec: str, sample_fps: float, realtime: bool = True) -> LiveSource:
-    """'mac' → built-in camera; a digit → camera index; a URL → stream; else a video file."""
+def open_source(
+    spec: str, sample_fps: float, realtime: bool = True, source_id: str | None = None
+) -> LiveSource:
+    """'mac' → built-in camera; a digit → camera index; a URL → stream; else a video file.
+
+    `source_id` names the camera in alerts (e.g. CAM-01); defaults depend on the source.
+    """
     if spec == "mac":
-        return CaptureSource(0, sample_fps, source_id="MAC-CAM")
+        return CaptureSource(0, sample_fps, source_id=source_id or "MAC-CAM")
     if spec.isdigit():
-        return CaptureSource(int(spec), sample_fps)
+        return CaptureSource(int(spec), sample_fps, source_id)
     if "://" in spec:
-        return CaptureSource(spec, sample_fps)
+        return CaptureSource(spec, sample_fps, source_id)
     path = Path(spec)
     if not path.exists():
         raise ValueError(f"No such video file: {spec}")
-    return ReplaySource(path, sample_fps, realtime)
+    return ReplaySource(path, sample_fps, realtime, source_id)

@@ -457,7 +457,7 @@ class Runtime:
         fps = self.settings.live.sample_fps
         while not state.stop.is_set():
             try:
-                live = open_source(state.spec, fps, realtime=True)
+                live = open_source(state.spec, fps, realtime=True, source_id=state.id)
             except ValueError as error:
                 self._set_status(state, "offline", str(error))
                 if state.kind == "replay":  # a missing file will not come back

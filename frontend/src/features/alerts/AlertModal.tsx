@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { Silhouette } from '../../components/Silhouette'
+import { media } from '../../api/client'
+import type { Alert, AlertStatus } from '../../api/types'
+import { Photo } from '../../components/Photo'
 import { Tag } from '../../components/ui'
-import { RECORDING_WITH_SUBJECT } from '../../data/mock'
 import { cn } from '../../lib/cn'
-import { formatPercent } from '../../lib/format'
+import { formatPercent, formatTimestamp } from '../../lib/format'
+import { falseAlarmLabel, modelLabel } from '../../lib/matching'
 import { useStore } from '../../state/context'
 import { isPending, openAlert, subjectById } from '../../state/selectors'
-import type { Alert, AlertStatus } from '../../types'
 import { HoldToConfirm } from './HoldToConfirm'
 import { SimilarityGauge } from './SimilarityGauge'
 import { WebLines } from './WebLines'
@@ -60,14 +61,27 @@ function AlertPanel({ alert }: { alert: Alert }) {
   const navigate = useNavigate()
   const modalRef = useRef<HTMLDivElement>(null)
   const [note, setNote] = useState('')
-  const subject = subjectById(state, alert.subjectId)
+  const [busy, setBusy] = useState(false)
+  const subject = subjectById(state, alert.subject_id)
   const header = HEADER[alert.status]
   const pending = isPending(alert)
+  const version = alert.updated_at // bust the image cache when a clearer face arrives
+  const quickScan = alert.subject_id.startsWith('QS-')
+  const referencePhoto = subject
+    ? media.subjectPhoto(subject.id)
+    : quickScan
+      ? media.quickScanPhoto(alert.subject_id)
+      : null
 
-  const decide = (status: AlertStatus) => actions.decideAlert(alert.id, status, note)
-  const viewSighting = () => {
-    actions.search.showResults([RECORDING_WITH_SUBJECT])
-    navigate('/search')
+  const decide = async (status: 'confirmed' | 'rejected' | 'escalated') => {
+    setBusy(true)
+    try {
+      await actions.decideAlert(alert.id, status, note)
+    } catch {
+      // the store already showed the error
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -102,11 +116,16 @@ function AlertPanel({ alert }: { alert: Alert }) {
 
         <div className="flex flex-1 flex-col gap-4 overflow-auto p-[18px]">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_230px] items-stretch gap-3.5">
-            <FaceBox label="SUBJECT PHOTO" caption={alert.subjectId} className="bg-hatch">
-              <Silhouette shape="portrait" head={subject?.tone.head} body={subject?.tone.body} />
+            <FaceBox label="SUBJECT PHOTO" caption={alert.subject_id} className="bg-hatch">
+              <Photo src={referencePhoto} alt="Subject reference" shape="portrait" />
             </FaceBox>
-            <FaceBox label="BEST CAPTURED FACE" caption={`${alert.cameraId} · face ${alert.faceId}`} className="bg-graphite-950">
-              <Silhouette shape="portrait" head="#55555F" body="#3A3A44" headClassName="blur-[.6px]" />
+            <FaceBox label="BEST CAPTURED FACE" caption={alert.source_id} className="bg-graphite-950">
+              <Photo
+                src={media.alertFace(alert.id, version)}
+                alt="Best captured face"
+                shape="portrait"
+                className="object-contain"
+              />
               <Reticle />
             </FaceBox>
             <SimilarityGauge similarity={alert.similarity} threshold={threshold} />
@@ -115,9 +134,16 @@ function AlertPanel({ alert }: { alert: Alert }) {
           <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-3.5">
             <div className="flex flex-col gap-1.5">
               <BoxLabel>
-                FULL FRAME · {alert.cameraName.toUpperCase()} · {alert.time}
+                FULL FRAME · {alert.camera_name.toUpperCase()} · {alert.updated_at.slice(11)}
               </BoxLabel>
-              <FullFrame faceId={alert.faceId} />
+              <div className="relative aspect-video overflow-hidden border border-graphite-600 bg-hatch-dark">
+                <Photo
+                  src={media.alertFrame(alert.id, version)}
+                  alt="Full camera frame"
+                  shape="card"
+                  className="object-contain"
+                />
+              </div>
             </div>
             <div className="flex flex-col gap-1.5">
               <BoxLabel>EVIDENCE</BoxLabel>
@@ -127,20 +153,25 @@ function AlertPanel({ alert }: { alert: Alert }) {
                   {alert.similarity.toFixed(2)} / threshold {threshold.toFixed(2)}
                 </dd>
                 <dt>Face clarity</dt>
-                <dd>{formatPercent(alert.clarity)} · usable</dd>
+                <dd>{formatPercent(alert.quality)}</dd>
                 <dt>Camera</dt>
-                <dd>{alert.cameraName}</dd>
-                <dt>Time</dt>
-                <dd>18 Oct 2026 · {alert.time}</dd>
+                <dd>
+                  {alert.source_id} · {alert.camera_name}
+                </dd>
+                <dt>First seen</dt>
+                <dd>{formatTimestamp(alert.raised_at)}</dd>
                 <dt>In view</dt>
-                <dd>{alert.inViewSeconds} s</dd>
+                <dd>
+                  {alert.in_view_s} s · {alert.frames_seen} frames
+                </dd>
                 <dt>Model</dt>
                 <dd>
-                  {state.settings.model} · {state.settings.falseAlarmRate}
+                  {modelLabel(state.system?.model)} · false alarms{' '}
+                  {state.system ? falseAlarmLabel(state.system.target_fpir) : '—'}
                 </dd>
               </dl>
               <span className="font-mono text-[10px] leading-normal text-silver-muted">
-                One alert per appearance · best face updated 2× as clearer frames arrived
+                One alert per appearance · the best face is replaced as clearer frames arrive
               </span>
             </div>
           </div>
@@ -148,7 +179,12 @@ function AlertPanel({ alert }: { alert: Alert }) {
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-3.5">
             <div className="flex flex-col gap-2">
               <BoxLabel>APPEARANCE · ESTIMATED</BoxLabel>
-              {alert.appearance.map((a) => (
+              {alert.attributes.length === 0 && (
+                <span className="text-xs text-silver-muted">
+                  No confident description (body not visible enough).
+                </span>
+              )}
+              {alert.attributes.map((a) => (
                 <div
                   key={a.label}
                   className="grid grid-cols-[minmax(0,1fr)_70px_38px] items-center gap-2.5 border border-graphite-600 px-2.5 py-2 text-xs"
@@ -161,24 +197,29 @@ function AlertPanel({ alert }: { alert: Alert }) {
                 </div>
               ))}
             </div>
-            {subject && (
-              <div className="flex flex-col gap-2 border border-graphite-700 bg-graphite-900/80 p-3">
-                <BoxLabel>// SUBJECT CARD</BoxLabel>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[15px] font-semibold">{subject.name}</span>
-                  <span className="font-mono text-[11px] text-silver-muted">{subject.id}</span>
-                </div>
-                <span className="font-mono text-[11px] text-silver-muted">
-                  alias {subject.alias} · added by {subject.addedBy} · {subject.addedAt}
-                </span>
-                <span className="text-xs leading-normal">{subject.note}</span>
-                <div className="flex gap-[5px]">
-                  {subject.tags.map((t) => (
-                    <Tag key={t}>{t}</Tag>
-                  ))}
-                </div>
+            <div className="flex flex-col gap-2 border border-graphite-700 bg-graphite-900/80 p-3">
+              <BoxLabel>// SUBJECT CARD</BoxLabel>
+              <div className="flex items-baseline justify-between">
+                <span className="text-[15px] font-semibold">{alert.subject_name}</span>
+                <span className="font-mono text-[11px] text-silver-muted">{alert.subject_id}</span>
               </div>
-            )}
+              {subject ? (
+                <>
+                  <span className="font-mono text-[11px] text-silver-muted">
+                    {subject.alias && `alias ${subject.alias} · `}added by {subject.added_by} ·{' '}
+                    {formatTimestamp(subject.added_at)}
+                  </span>
+                  {subject.notes && <span className="text-xs leading-normal">{subject.notes}</span>}
+                  <div className="flex flex-wrap gap-[5px]">
+                    {subject.tags.map((t) => (
+                      <Tag key={t}>{t}</Tag>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <span className="text-xs text-silver-muted">Unsaved quick-scan photo.</span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -186,34 +227,45 @@ function AlertPanel({ alert }: { alert: Alert }) {
           <input
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            disabled={!pending}
+            disabled={!pending || busy}
             placeholder="Optional note for the log (e.g. confirmed via in-person check)"
             className="h-9 border border-graphite-600 bg-graphite-700 px-3 text-xs outline-none focus:border-signal disabled:opacity-50"
           />
           <div className="grid grid-cols-[1.5fr_1fr_1fr_1fr] gap-2">
             <HoldToConfirm
               confirmed={alert.status === 'confirmed'}
-              disabled={!pending}
-              onConfirm={() => decide('confirmed')}
+              disabled={!pending || busy}
+              onConfirm={() => void decide('confirmed')}
             />
-            <DecisionButton disabled={!pending} onClick={() => decide('rejected')} className="border-rejected hover:bg-rejected/20">
+            <DecisionButton
+              disabled={!pending || busy}
+              onClick={() => void decide('rejected')}
+              className="border-rejected hover:bg-rejected/20"
+            >
               ✕ REJECT
             </DecisionButton>
             <DecisionButton
-              disabled={alert.status !== 'unverified'}
-              onClick={() => decide('escalated')}
+              disabled={alert.status !== 'unverified' || busy}
+              onClick={() => void decide('escalated')}
               className="border-candidate hover:bg-candidate/15"
             >
               ▲ ESCALATE
             </DecisionButton>
-            <DecisionButton onClick={viewSighting} className="border-graphite-600 hover:border-silver">
-              ▶ SIGHTING
+            <DecisionButton
+              disabled={!subject}
+              onClick={() => {
+                actions.closeAlert()
+                navigate(`/watchlist/${alert.subject_id}`)
+              }}
+              className="border-graphite-600 hover:border-silver"
+            >
+              ◉ PROFILE
             </DecisionButton>
           </div>
         </div>
       </div>
       {/* Rendered after the modal so its ref is attached before the lines are measured. */}
-      <WebLines cameraId={alert.cameraId} modalRef={modalRef} />
+      <WebLines cameraId={alert.source_id} modalRef={modalRef} />
     </>
   )
 }
@@ -248,7 +300,7 @@ function FaceBox({
 function Reticle() {
   const tick = 'absolute bg-signal'
   return (
-    <div className="absolute top-[36%] left-1/2 -mt-[32%] -ml-[32%] aspect-square w-[64%] animate-reticle rounded-full border-[1.5px] border-signal shadow-[0_0_12px_rgba(250,10,26,.6)]">
+    <div className="pointer-events-none absolute top-1/2 left-1/2 -mt-[32%] -ml-[32%] aspect-square w-[64%] animate-reticle rounded-full border-[1.5px] border-signal shadow-[0_0_12px_rgba(250,10,26,.6)]">
       <span className={cn(tick, '-top-2.5 left-1/2 h-3.5 w-[1.5px]')} />
       <span className={cn(tick, '-bottom-2.5 left-1/2 h-3.5 w-[1.5px]')} />
       <span className={cn(tick, 'top-1/2 -left-2.5 h-[1.5px] w-3.5')} />
@@ -257,31 +309,7 @@ function Reticle() {
   )
 }
 
-function FullFrame({ faceId }: { faceId: string }) {
-  const body = 'mt-[8%] w-full flex-1 rounded-t-[45%_28%] bg-[#33333C]'
-  return (
-    <div className="relative aspect-video overflow-hidden border border-graphite-600 bg-hatch-dark">
-      <div className="absolute bottom-0 left-[18%] flex h-[78%] w-[16%] flex-col items-center">
-        <div className="relative aspect-square w-[44%] rounded-full bg-[#55555F]" />
-        <div className={body} />
-        <div className="absolute -inset-x-[14%] -top-[6%] bottom-0 border-[1.5px] border-candidate">
-          <span className="absolute bottom-full -left-px bg-candidate px-[5px] py-px font-mono text-[9px] whitespace-nowrap text-void">
-            {faceId} · CANDIDATE
-          </span>
-        </div>
-      </div>
-      <div className="absolute bottom-0 left-[52%] flex h-[58%] w-[12%] flex-col items-center opacity-60">
-        <div className="aspect-square w-[44%] rounded-full bg-[#55555F]" />
-        <div className={body} />
-      </div>
-    </div>
-  )
-}
-
-function DecisionButton({
-  className,
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+function DecisionButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"

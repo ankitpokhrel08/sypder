@@ -44,6 +44,26 @@ One shot person identification from low resolution surveillance video using deep
 | D25 | `device: auto` → CoreML on Mac (~5× faster than CPU on the M2: 82 vs 431 ms per 1280×886 frame), CUDA if present, else CPU. Falls back to CPU if CoreML fails to start. |
 | D26 | Match threshold is a **provisional fixed 0.36** until calibration in M5. Face quality is a provisional heuristic (detector score × size × sharpness) until ADR-002 / E4. |
 | D27 | An alert's best face is replaced only on a clear improvement (similarity +0.02, or quality +5% at similar similarity) so frame jitter doesn't rewrite evidence; alert stats (frames seen, time in view) are still updated on every sighting. |
+| D28 | SFace runs via OpenCV (128-d); AdaFace runs from an ONNX export made once on Colab (`scripts/export_adaface_onnx.py`) so PyTorch is never needed locally. Templates are stored **per model** and rebuilt from the stored reference photo when the model changes. |
+| D29 | Calibration is saved only when there are enough non-mated searches (≥ 10 / FPIR) unless `--allow-unreliable`; an unreliable calibration is never used for matching. |
+| D30 | Appearance description (ADR-003) v1 = dominant clothing colour from body regions estimated from the face box (no download, explainable); refuses below threshold. A learned PAR model can replace it behind `describe()`. |
+| D31 | Live alerts: one alert manager per source survives replay loops and reconnects; cooldowns use the wall clock; alert numbers come from one shared sequence. Replayed recordings loop like a CCTV feed. |
+| D32 | Reusable evaluation code lives in the package (`spyderweb.evaluation`: metrics, degradation, gallery, protocol, TinyFace, super-resolution); `eval/experiments/` only holds the E1–E9 scripts. |
+
+---
+
+## Status (2026-10-19)
+
+| Milestone | Status |
+|---|---|
+| M0 Foundations | ✅ done |
+| M1 Thin slice (enrol → index → scan) | ✅ built and tested on public sample data · ⏳ real-clip check pending |
+| M2 Live Watch | ✅ built and tested on replayed video · ⏳ Mac camera check pending |
+| M3 Data collection | ⏳ volunteers to record (`data/gallery/` layout in `spyderweb/evaluation/gallery.py`) |
+| M4 Multi-model + degradation | ✅ ArcFace, SFace · ⏳ AdaFace needs the one-time ONNX export |
+| M5 Calibration + metrics | ✅ built and unit-tested · ⏳ needs the gallery |
+| M6 API, UI, quick scan, descriptions | ✅ full UI on the real API, verified end to end in a browser |
+| M7 Experiments E1–E9 | ✅ scripts run end to end on a synthetic mini-gallery · ⏳ real runs need M3 |
 
 ---
 

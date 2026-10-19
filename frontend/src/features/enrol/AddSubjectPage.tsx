@@ -1,16 +1,19 @@
 // Enrol a subject from one photo in five steps: photo → detect → learn → profile → armed.
+// Also used to save an armed quick-scan photo as a subject (starts at the profile step).
 
 import { motion, useReducedMotion } from 'motion/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { api, media } from '../../api/client'
+import type { PhotoAnalysis, Subject } from '../../api/types'
 import mark from '../../assets/spyder-mark.png'
-import { Silhouette } from '../../components/Silhouette'
+import { PhotoDropZone } from '../../components/PhotoDropZone'
 import { Button, PageHeader } from '../../components/ui'
-import { DEMO_PHOTO_OVERALL_QUALITY, DEMO_PHOTO_QUALITY, WATCHING_CAMERAS } from '../../data/mock'
 import { cn } from '../../lib/cn'
+import { formatPercent } from '../../lib/format'
 import { useStore } from '../../state/context'
-import { nextSubjectId } from '../../state/selectors'
+import { onlineSources } from '../../state/selectors'
 
 const STEPS = ['PHOTO', 'DETECT', 'LEARN', 'PROFILE', 'ARMED'] as const
 type Step = 1 | 2 | 3 | 4 | 5
@@ -22,57 +25,68 @@ interface ProfileForm {
   tags: string
 }
 
-const EMPTY_FORM: ProfileForm = {
-  name: 'Test Subject H',
-  alias: '',
-  notes: 'Consenting volunteer for evaluation.',
-  tags: 'demo, volunteer',
-}
+const EMPTY_FORM: ProfileForm = { name: '', alias: '', notes: 'Consenting volunteer for evaluation.', tags: '' }
 
 export function AddSubjectPage() {
   // Re-mount on every navigation to /add so the flow always starts fresh.
   const location = useLocation()
-  const startStep = (location.state as { startStep?: Step } | null)?.startStep ?? 1
-  return <EnrolFlow key={location.key} startStep={startStep} />
+  const fromQuickScan = Boolean((location.state as { fromQuickScan?: boolean } | null)?.fromQuickScan)
+  return <EnrolFlow key={location.key} fromQuickScan={fromQuickScan} />
 }
 
-function EnrolFlow({ startStep }: { startStep: Step }) {
+function EnrolFlow({ fromQuickScan }: { fromQuickScan: boolean }) {
   const { state, actions } = useStore()
   const navigate = useNavigate()
-  const [step, setStep] = useState<Step>(startStep)
-  const [multiPhoto, setMultiPhoto] = useState(false)
+  const quickId = fromQuickScan ? state.quickScan.id : null
+  const [step, setStep] = useState<Step>(quickId ? 4 : 1)
+  const [file, setFile] = useState<File | null>(null)
+  const [analysis, setAnalysis] = useState<PhotoAnalysis | null>(null)
   const [form, setForm] = useState(EMPTY_FORM)
-  const [armedId, setArmedId] = useState<string | null>(null)
-  const newId = armedId ?? nextSubjectId(state)
+  const [busy, setBusy] = useState(false)
+  const [armed, setArmed] = useState<Subject | null>(null)
+  const photoUrl = useMemo(() => (file ? URL.createObjectURL(file) : quickId ? media.quickScanPhoto(quickId) : null), [file, quickId])
 
-  const arm = () => {
-    if (!form.name.trim()) {
-      actions.showToast('Enter a name for the subject')
-      return
+  const choosePhoto = async (chosen: File) => {
+    setBusy(true)
+    try {
+      const result = await api.analyzePhoto(chosen)
+      if (result.faces.length === 0) {
+        actions.toast('No face found in that photo. Try a clear, front-facing one.')
+        return
+      }
+      setFile(chosen)
+      setAnalysis(result)
+      setStep(2)
+    } catch (error) {
+      actions.toast(error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(false)
     }
-    actions.addSubject({
-      id: newId,
-      name: form.name.trim(),
-      alias: form.alias.trim() || '—',
-      tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
-      lastSeen: 'Never',
-      alertCount: 0,
-      status: 'watching',
-      addedBy: state.operator ?? '—',
-      addedAt: new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }),
-      note: form.notes.trim(),
-      tone: { head: '#6A6A78', body: '#454550' },
-    })
-    setArmedId(newId)
-    setStep(5)
   }
 
-  const next = () => (step === 4 ? arm() : setStep((s) => Math.min(5, s + 1) as Step))
-  const back = () => setStep((s) => Math.max(1, s - 1) as Step)
+  const arm = async () => {
+    if (!form.name.trim()) {
+      actions.toast('Enter a name for the subject')
+      return
+    }
+    setBusy(true)
+    try {
+      const subject = quickId ? await actions.quickScan.save(form) : await actions.enrol(file as File, form)
+      setArmed(subject)
+      setStep(5)
+    } catch {
+      // the store already showed the error
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const next = () => (step === 4 ? void arm() : setStep((s) => Math.min(5, s + 1) as Step))
+  const back = () => setStep((s) => Math.max(quickId ? 4 : 1, s - 1) as Step)
 
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-[22px] p-6">
-      <PageHeader label="ADD SUBJECT" title="ENROL FROM ONE PHOTO" />
+      <PageHeader label="ADD SUBJECT" title={quickId ? 'SAVE QUICK-SCAN PHOTO' : 'ENROL FROM ONE PHOTO'} />
 
       <ol className="grid grid-cols-5 gap-1.5">
         {STEPS.map((label, i) => {
@@ -80,13 +94,7 @@ function EnrolFlow({ startStep }: { startStep: Step }) {
           const current = n === step
           return (
             <li key={label} className="flex flex-col gap-2" aria-current={current ? 'step' : undefined}>
-              <div
-                className={cn(
-                  'h-[3px]',
-                  n <= step ? 'bg-signal' : 'bg-graphite-700',
-                  current && 'shadow-[0_0_10px_#FA0A1A]',
-                )}
-              />
+              <div className={cn('h-[3px]', n <= step ? 'bg-signal' : 'bg-graphite-700', current && 'shadow-[0_0_10px_#FA0A1A]')} />
               <div
                 className={cn(
                   'flex gap-2 font-mono text-[11px] tracking-[.08em]',
@@ -102,19 +110,19 @@ function EnrolFlow({ startStep }: { startStep: Step }) {
       </ol>
 
       <div className="relative min-h-[440px] cut-16 border border-graphite-700 bg-graphite-900/75 p-6">
-        {step === 1 && (
-          <PhotoStep multiPhoto={multiPhoto} onToggleMulti={() => setMultiPhoto((m) => !m)} onPick={() => setStep(2)} />
+        {step === 1 && <PhotoStep busy={busy} onPhoto={(f) => void choosePhoto(f)} />}
+        {step === 2 && analysis && photoUrl && (
+          <DetectStep analysis={analysis} photoUrl={photoUrl} minQuality={state.system?.quality_gate ?? 0} />
         )}
-        {step === 2 && <DetectStep minQuality={state.settings.minQuality} />}
-        {step === 3 && <LearnStep />}
-        {step === 4 && <ProfileStep form={form} onChange={setForm} newId={newId} operator={state.operator ?? '—'} />}
-        {step === 5 && (
+        {step === 3 && photoUrl && <LearnStep photoUrl={photoUrl} />}
+        {step === 4 && <ProfileStep form={form} onChange={setForm} operator={state.operator ?? '—'} />}
+        {step === 5 && armed && (
           <ArmedStep
-            id={newId}
-            name={form.name}
+            subject={armed}
+            cameras={onlineSources(state).map((s) => s.id)}
             onCommand={() => navigate('/')}
             onSearch={() => {
-              actions.search.selectSubject(newId)
+              actions.search.selectTemplate(armed.id)
               actions.search.reset()
               navigate('/search')
             }}
@@ -122,13 +130,13 @@ function EnrolFlow({ startStep }: { startStep: Step }) {
         )}
       </div>
 
-      {step < 5 && (
+      {step < 5 && step > 1 && (
         <div className="flex justify-between">
-          <Button className={cn('h-10 px-[18px]', step === 1 && 'text-graphite-600')} disabled={step === 1} onClick={back}>
+          <Button className="h-10 px-[18px]" disabled={busy || step === (quickId ? 4 : 1)} onClick={back}>
             ← BACK
           </Button>
-          <Button variant="primary" className="h-10 px-[22px]" onClick={next}>
-            {step === 1 ? 'USE DEMO PHOTO →' : step === 4 ? 'ARM SUBJECT' : 'NEXT →'}
+          <Button variant="primary" className="h-10 px-[22px]" disabled={busy} onClick={next}>
+            {step === 4 ? (busy ? 'ARMING…' : 'ARM SUBJECT') : 'NEXT →'}
           </Button>
         </div>
       )}
@@ -136,54 +144,30 @@ function EnrolFlow({ startStep }: { startStep: Step }) {
   )
 }
 
-function PhotoStep({
-  multiPhoto,
-  onToggleMulti,
-  onPick,
-}: {
-  multiPhoto: boolean
-  onToggleMulti: () => void
-  onPick: () => void
-}) {
+function PhotoStep({ busy, onPhoto }: { busy: boolean; onPhoto: (file: File) => void }) {
   return (
     <div className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch gap-6">
-      <button
-        type="button"
-        onClick={onPick}
-        className="flex min-h-[360px] cursor-pointer flex-col items-center justify-center gap-3 border border-dashed border-silver-muted bg-void/40 hover:border-signal hover:bg-signal/5"
-      >
-        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-signal text-2xl text-signal shadow-[0_0_16px_rgba(250,10,26,.35)]">
-          +
-        </span>
-        <span className="font-display text-sm tracking-[.12em]">DROP ONE PHOTO</span>
-        <span className="text-xs text-silver-muted">Front-facing, one person, face at least 120 px wide</span>
-        <span className="font-mono text-[10px] text-silver-muted">
-          Demo mode · real photo upload arrives with the backend
-        </span>
-      </button>
+      <PhotoDropZone
+        title={busy ? 'FINDING FACE…' : 'DROP ONE PHOTO'}
+        hint="Front-facing, one person, face at least 120 px wide · or click to browse"
+        onPhoto={onPhoto}
+        className="min-h-[360px]"
+        icon={
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-signal text-2xl text-signal shadow-[0_0_16px_rgba(250,10,26,.35)]">
+            +
+          </span>
+        }
+      />
       <div className="flex flex-col gap-3.5">
         <p className="text-[13px] leading-relaxed">
           SPYDER needs <b>just one photo</b>. It generates variations of the face internally, so extra
           photos are optional.
         </p>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={multiPhoto}
-          onClick={onToggleMulti}
-          className="flex cursor-pointer items-center justify-between gap-3 border border-graphite-600 p-3 text-left"
-        >
-          <span className="flex flex-col gap-[3px]">
-            <span className="text-[13px]">Add more photos</span>
-            <span className="font-mono text-[10px] tracking-[.1em] text-candidate">EXPERIMENTAL</span>
-          </span>
-          <span className={cn('relative h-[22px] w-10 border border-graphite-600', multiPhoto ? 'bg-signal' : 'bg-graphite-700')}>
-            <span
-              className="absolute top-0.5 h-4 w-4 bg-silver transition-[left] duration-200"
-              style={{ left: multiPhoto ? 20 : 2 }}
-            />
-          </span>
-        </button>
+        <div className="flex flex-col gap-[3px] border border-graphite-600 p-3">
+          <span className="text-[13px]">Add more photos</span>
+          <span className="font-mono text-[10px] tracking-[.1em] text-candidate">EXPERIMENTAL · CLI ONLY</span>
+          <code className="mt-1 font-mono text-[11px] text-silver-muted">spyderweb enrol a.jpg b.jpg --name …</code>
+        </div>
         <p className="mt-auto font-mono text-[11px] leading-relaxed text-silver-muted">
           Only enrol consenting volunteers for this evaluation. Photos stay on this device.
         </p>
@@ -192,52 +176,78 @@ function PhotoStep({
   )
 }
 
-const LANDMARKS = [
-  { x: 43, y: 24 },
-  { x: 57, y: 24 },
-  { x: 50, y: 31 },
-  { x: 44.5, y: 37 },
-  { x: 55.5, y: 37 },
+const QUALITY_ROWS: [keyof PhotoAnalysis['faces'][number]['breakdown'], string][] = [
+  ['detection', 'DETECTION'],
+  ['face_size', 'FACE SIZE'],
+  ['sharpness', 'SHARPNESS'],
 ]
 
-function DetectStep({ minQuality }: { minQuality: number }) {
+function DetectStep({
+  analysis,
+  photoUrl,
+  minQuality,
+}: {
+  analysis: PhotoAnalysis
+  photoUrl: string
+  minQuality: number
+}) {
+  const face = analysis.faces[0]
+  const [x1, y1, x2, y2] = face.bbox
+  const good = face.quality >= Math.max(minQuality, 0.5)
+
   return (
     <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-7">
-      <div className="relative aspect-[4/5] overflow-hidden border border-graphite-600 bg-hatch">
-        <Silhouette shape="portrait" />
-        <div className="absolute top-[9%] left-[27%] h-[38%] w-[46%] animate-reticle border-[1.5px] border-signal shadow-[0_0_14px_rgba(250,10,26,.45)]">
+      <div
+        className="relative w-full overflow-hidden border border-graphite-600 bg-hatch"
+        style={{ aspectRatio: `${analysis.width} / ${analysis.height}` }}
+      >
+        <img src={photoUrl} alt="Reference" className="absolute inset-0 h-full w-full" />
+        <div
+          className="absolute animate-reticle border-[1.5px] border-signal shadow-[0_0_14px_rgba(250,10,26,.45)]"
+          style={{ left: `${x1 * 100}%`, top: `${y1 * 100}%`, width: `${(x2 - x1) * 100}%`, height: `${(y2 - y1) * 100}%` }}
+        >
           <span className="absolute bottom-full -left-px bg-signal px-[5px] py-px font-mono text-[9px] text-lens">FACE 1</span>
         </div>
-        {LANDMARKS.map((p) => (
+        {face.landmarks.map(([x, y]) => (
           <span
-            key={`${p.x}-${p.y}`}
+            key={`${x}-${y}`}
             className="absolute -mt-[3px] -ml-[3px] h-1.5 w-1.5 rounded-full bg-lens shadow-[0_0_6px_#FA0A1A]"
-            style={{ left: `${p.x}%`, top: `${p.y}%` }}
+            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
           />
         ))}
       </div>
       <div className="flex flex-col gap-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="font-display text-base tracking-[.08em]">1 FACE FOUND</span>
-          <span className="border border-confirmed px-[9px] py-[3px] font-mono text-[11px] text-confirmed">
-            ✓ QUALITY {DEMO_PHOTO_OVERALL_QUALITY}% · GOOD
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="font-display text-base tracking-[.08em]">
+            {analysis.faces.length} FACE{analysis.faces.length > 1 ? 'S' : ''} FOUND
+          </span>
+          <span
+            className={cn(
+              'border px-[9px] py-[3px] font-mono text-[11px]',
+              good ? 'border-confirmed text-confirmed' : 'border-candidate text-candidate',
+            )}
+          >
+            {good ? '✓' : '⚠'} QUALITY {formatPercent(face.quality)} · {good ? 'GOOD' : 'POOR PHOTO'}
           </span>
         </div>
-        {DEMO_PHOTO_QUALITY.map((row) => (
-          <div key={row.label} className="grid grid-cols-[110px_minmax(0,1fr)_44px] items-center gap-3 font-mono text-[11px]">
-            <span className="text-silver-muted">{row.label}</span>
-            <div className="h-1 bg-graphite-700">
-              <div
-                className={cn('h-full', row.value >= minQuality ? 'bg-confirmed' : 'bg-candidate')}
-                style={{ width: `${row.value}%` }}
-              />
+        {analysis.faces.length > 1 && (
+          <p className="text-xs text-candidate">More than one face: the largest (outlined) will be used.</p>
+        )}
+        {QUALITY_ROWS.map(([key, label]) => {
+          const value = face.breakdown[key]
+          return (
+            <div key={key} className="grid grid-cols-[110px_minmax(0,1fr)_44px] items-center gap-3 font-mono text-[11px]">
+              <span className="text-silver-muted">{label}</span>
+              <div className="h-1 bg-graphite-700">
+                <div className={cn('h-full', value >= 0.5 ? 'bg-confirmed' : 'bg-candidate')} style={{ width: `${value * 100}%` }} />
+              </div>
+              <span className="text-right">{formatPercent(value)}</span>
             </div>
-            <span className="text-right">{row.value}%</span>
-          </div>
-        ))}
+          )
+        })}
         <div className="border border-graphite-600 px-3 py-2.5 text-xs leading-normal text-silver-muted">
-          If quality drops below <b className="text-silver">{minQuality}%</b> you'll see{' '}
-          <span className="text-candidate">⚠ POOR PHOTO</span> here and matches will be less reliable.
+          A poor reference photo makes every later match less reliable. If quality is low, use a
+          sharper, front-facing photo with the face at least 120 px wide.
         </div>
       </div>
     </div>
@@ -245,17 +255,17 @@ function DetectStep({ minQuality }: { minQuality: number }) {
 }
 
 const VARIANTS = [
-  { label: 'ORIGINAL', dx: 0, rotate: 0, filter: 'none', scale: 1 },
-  { label: 'TILTED', dx: -160, rotate: -14, filter: 'none', scale: 1 },
-  { label: 'DARKER', dx: -80, rotate: 6, filter: 'brightness(.45)', scale: 1 },
-  { label: 'BLURRIER', dx: 80, rotate: -6, filter: 'blur(2px)', scale: 1 },
-  { label: 'SMALLER', dx: 160, rotate: 14, filter: 'none', scale: 0.7 },
+  { label: 'ORIGINAL', dx: 0, rotate: 0, filter: 'grayscale(1)', scale: 1 },
+  { label: 'TILTED', dx: -160, rotate: -14, filter: 'grayscale(1)', scale: 1 },
+  { label: 'DARKER', dx: -80, rotate: 6, filter: 'grayscale(1) brightness(.45)', scale: 1 },
+  { label: 'BLURRIER', dx: 80, rotate: -6, filter: 'grayscale(1) blur(2px)', scale: 1 },
+  { label: 'SMALLER', dx: 160, rotate: 14, filter: 'grayscale(1)', scale: 0.7 },
 ]
 
 type FanPhase = 'stacked' | 'fanned' | 'merged'
 
 /** The photo fans out into variations that merge into one point at the spider's lens. */
-function LearnStep() {
+function LearnStep({ photoUrl }: { photoUrl: string }) {
   const reduceMotion = useReducedMotion()
   const [phase, setPhase] = useState<FanPhase>(reduceMotion ? 'merged' : 'stacked')
 
@@ -283,7 +293,6 @@ function LearnStep() {
         <motion.div
           key={v.label}
           className="absolute top-[44%] left-1/2 -mt-[68px] -ml-[55px] h-[136px] w-[110px] overflow-hidden border border-silver-muted bg-graphite-800"
-          style={{ filter: v.filter }}
           animate={
             phase === 'stacked'
               ? { x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }
@@ -293,8 +302,7 @@ function LearnStep() {
           }
           transition={{ duration: 1, ease: [0.6, 0, 0.2, 1] }}
         >
-          <span className="absolute top-[16%] left-[30%] aspect-square w-[40%] rounded-full bg-[#6A6A78]" />
-          <span className="absolute top-[58%] left-[12%] h-1/2 w-[76%] rounded-t-[50%] bg-[#454550]" />
+          <img src={photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ filter: v.filter }} />
           <span className="absolute inset-x-0 bottom-0 bg-void/85 p-[3px] text-center font-mono text-[9px] tracking-[.1em]">
             {v.label}
           </span>
@@ -312,12 +320,10 @@ function LearnStep() {
 function ProfileStep({
   form,
   onChange,
-  newId,
   operator,
 }: {
   form: ProfileForm
   onChange: (form: ProfileForm) => void
-  newId: string
   operator: string
 }) {
   const field = (key: keyof ProfileForm) => ({
@@ -331,11 +337,11 @@ function ProfileStep({
     <div className="grid max-w-[760px] grid-cols-2 gap-[18px]">
       <label className="flex flex-col gap-1.5">
         <span className={label}>NAME</span>
-        <input className={input} {...field('name')} />
+        <input className={input} autoFocus placeholder="e.g. Volunteer H" {...field('name')} />
       </label>
       <label className="flex flex-col gap-1.5">
         <span className={label}>ALIAS (OPTIONAL)</span>
-        <input className={input} placeholder="e.g. Volunteer H" {...field('alias')} />
+        <input className={input} {...field('alias')} />
       </label>
       <label className="col-span-2 flex flex-col gap-1.5">
         <span className={label}>NOTES</span>
@@ -348,23 +354,23 @@ function ProfileStep({
       </label>
       <label className="col-span-2 flex flex-col gap-1.5">
         <span className={label}>TAGS (COMMA SEPARATED)</span>
-        <input className={cn(input, 'font-mono text-[13px]')} {...field('tags')} />
+        <input className={cn(input, 'font-mono text-[13px]')} placeholder="volunteer, glasses" {...field('tags')} />
       </label>
       <div className="col-span-2 font-mono text-[11px] text-silver-muted">
-        Will be added as <b className="text-silver">{newId}</b> by {operator} · logged
+        Will be added by <b className="text-silver">{operator}</b> · logged
       </div>
     </div>
   )
 }
 
 function ArmedStep({
-  id,
-  name,
+  subject,
+  cameras,
   onCommand,
   onSearch,
 }: {
-  id: string
-  name: string
+  subject: Subject
+  cameras: string[]
   onCommand: () => void
   onSearch: () => void
 }) {
@@ -375,10 +381,11 @@ function ArmedStep({
         SUBJECT ARMED
       </div>
       <div className="font-mono text-[13px]">
-        {id} · {name}
+        {subject.id} · {subject.name} · photo quality {formatPercent(subject.quality)}
       </div>
       <div className="font-mono text-[11px] text-silver-muted">
-        Now watching {WATCHING_CAMERAS.join(' and ')} · any sighting arrives as CANDIDATE MATCH — UNVERIFIED
+        {cameras.length ? `Now watching ${cameras.join(', ')}` : 'Armed for every camera you connect'} · any
+        sighting arrives as CANDIDATE MATCH — UNVERIFIED
       </div>
       <div className="mt-2 flex gap-2.5">
         <Button className="h-[38px]" onClick={onCommand}>

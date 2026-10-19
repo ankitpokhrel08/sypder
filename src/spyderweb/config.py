@@ -6,6 +6,7 @@ never as a constant in code.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 LOCAL_CONFIG = PROJECT_ROOT / "configs" / "local.yaml"
+CONFIG_ENV = "SPYDER_CONFIG"  # extra config file, e.g. set by `spyderweb serve --config`
 
 Device = Literal["auto", "cpu", "mps", "cuda"]
 ModelName = Literal["arcface_r50", "sface", "adaface_ir101"]
@@ -111,7 +113,13 @@ def _read_yaml(path: Path) -> dict:
 
 
 def load_settings(config_path: Path | None = None) -> Settings:
-    """Load settings from the default config, then local overrides, then an explicit file."""
+    """Load settings: default config, then local overrides, then an explicit file.
+
+    Without an explicit file, $SPYDER_CONFIG is used if set (so the API server
+    process started by `spyderweb serve --config` sees the same settings).
+    """
+    if config_path is None and os.environ.get(CONFIG_ENV):
+        config_path = Path(os.environ[CONFIG_ENV])
     data = _read_yaml(DEFAULT_CONFIG)
     for override in (LOCAL_CONFIG, config_path):
         if override is not None and override.exists():
