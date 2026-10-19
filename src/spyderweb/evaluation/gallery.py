@@ -4,7 +4,7 @@ Folder layout (data/ is never committed):
 
     data/gallery/
       VOL-001/
-        ref.jpg                      one reference photo
+        ref.jpg                      the reference photo (ref_2.jpg, ref_3.jpg… optional, E3b)
         clip_2m_indoor_1.mp4         clips: clip_<distance>_<lighting>_<n>.mp4
         clip_5m_dim_1.mp4
         meta.yaml                    optional: gender, eyewear (self-reported, optional)
@@ -39,9 +39,13 @@ class Clip:
 @dataclass(frozen=True)
 class Volunteer:
     identity: str
-    reference: Path
+    references: list[Path]  # ref.jpg first, then any ref_2.jpg, ref_3.jpg…
     clips: list[Clip]
     subgroup: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def reference(self) -> Path:
+        return self.references[0]
 
 
 def _parse_clip(identity: str, path: Path) -> Clip:
@@ -54,9 +58,11 @@ def _parse_clip(identity: str, path: Path) -> Clip:
 def load_gallery(root: Path) -> list[Volunteer]:
     volunteers = []
     for folder in sorted(p for p in root.iterdir() if p.is_dir()):
-        refs = [
-            p for p in folder.iterdir() if p.stem == "ref" and p.suffix.lower() in PHOTO_SUFFIXES
-        ]
+        photos = [p for p in folder.iterdir() if p.suffix.lower() in PHOTO_SUFFIXES]
+        refs = sorted(
+            (p for p in photos if p.stem == "ref" or p.stem.startswith("ref_")),
+            key=lambda p: (p.stem != "ref", p.stem),
+        )
         if not refs:
             continue
         clips = [
@@ -67,7 +73,7 @@ def load_gallery(root: Path) -> list[Volunteer]:
         meta_file = folder / "meta.yaml"
         meta = yaml.safe_load(meta_file.read_text()) if meta_file.exists() else {}
         subgroup = {k: str(v) for k, v in (meta or {}).items() if k in ("gender", "eyewear")}
-        volunteers.append(Volunteer(folder.name, refs[0], clips, subgroup))
+        volunteers.append(Volunteer(folder.name, refs, clips, subgroup))
     return volunteers
 
 

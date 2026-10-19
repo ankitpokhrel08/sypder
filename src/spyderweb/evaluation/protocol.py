@@ -27,7 +27,7 @@ from spyderweb.retrieval.indexing import load_or_index
 @dataclass(frozen=True)
 class Probe:
     probe_id: str
-    photo: Path
+    photos: tuple[Path, ...]  # one photo = one-shot; more = multi-photo enrolment (E3b)
     identity: str | None  # volunteer id, or None for a distractor
     subgroup: dict[str, str]
 
@@ -54,16 +54,19 @@ def probes_for(
     split: Split,
     part: str,
     distractors: Sequence[Path] = (),
+    photos_per_probe: int = 1,
 ) -> list[Probe]:
     """Mated probes (gallery volunteers), then non-mated (withheld volunteers + distractors)."""
     chosen = split.part(part)
     by_id = {v.identity: v for v in volunteers}
     probes = [
-        Probe(f"{vid}:ref", by_id[vid].reference, vid, by_id[vid].subgroup)
+        Probe(
+            f"{vid}:ref", tuple(by_id[vid].references[:photos_per_probe]), vid, by_id[vid].subgroup
+        )
         for vid in chosen.gallery + chosen.withheld
         if vid in by_id
     ]
-    probes += [Probe(f"distractor:{p.stem}", p, None, {}) for p in distractors]
+    probes += [Probe(f"distractor:{p.stem}", (p,), None, {}) for p in distractors]
     return probes
 
 
@@ -137,7 +140,11 @@ def run_protocol(
     for i, probe in enumerate(probes):
         try:
             template, _ = build_template(
-                engine, [load_image(probe.photo)], k_views, probe.probe_id, engine.model_name
+                engine,
+                [load_image(p) for p in probe.photos],
+                k_views,
+                probe.probe_id,
+                engine.model_name,
             )
         except (NoFaceError, ValueError):
             skipped.append(probe.probe_id)

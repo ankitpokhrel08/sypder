@@ -129,11 +129,13 @@ def test_gallery_loading_and_frozen_split(tmp_path: Path):
         (folder / "ref.jpg").write_bytes(b"x")
         (folder / "clip_2m_indoor_1.mp4").write_bytes(b"x")
     (tmp_path / "gallery" / "VOL-001" / "meta.yaml").write_text("gender: f\neyewear: yes\n")
+    (tmp_path / "gallery" / "VOL-001" / "ref_2.jpg").write_bytes(b"x")
 
     volunteers = load_gallery(tmp_path / "gallery")
     assert len(volunteers) == 5
     assert volunteers[0].clips[0].distance == "2m" and volunteers[0].clips[0].lighting == "indoor"
     assert volunteers[0].subgroup == {"gender": "f", "eyewear": "True"}
+    assert [p.name for p in volunteers[0].references] == ["ref.jpg", "ref_2.jpg"]
 
     split = make_split([v.identity for v in volunteers], seed=1)
     every = (
@@ -169,10 +171,10 @@ def test_protocol_ranks_true_identity_and_flags_non_mated():
         entries.append(GalleryEntry(identity, Path(f"{identity}.mp4"), index))
     gallery_ids = {"A", "B"}
 
-    probe = Probe("A:ref", Path("a.jpg"), "A", {})
+    probe = Probe("A:ref", (Path("a.jpg"),), "A", {})
     found = outcome_for(probe, rank_tracks(entries, alice), gallery_ids)
     assert found.mated and found.true_rank == 1 and found.true_score > 0.5
 
-    outsider = Probe("x", Path("x.jpg"), None, {})
+    outsider = Probe("x", (Path("x.jpg"),), None, {})
     absent = outcome_for(outsider, rank_tracks(entries, stranger), gallery_ids)
     assert not absent.mated and absent.best_score < 0.3
