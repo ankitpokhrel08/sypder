@@ -42,19 +42,27 @@ export function CamerasPage() {
                       !isOnline ? 'border-signal' : live ? 'border-signal/60' : 'border-graphite-600',
                     )}
                   >
-                    {!isOnline ? (source.status === 'connecting' ? 'CONNECTING' : '⊘ OFFLINE') : live ? 'LIVE' : 'REPLAY'}
+                    {isOnline
+                      ? live
+                        ? 'LIVE'
+                        : 'REPLAY'
+                      : { online: 'ONLINE', connecting: 'CONNECTING', ended: 'ENDED', offline: '⊘ OFFLINE', stopped: 'STOPPED' }[
+                          source.status
+                        ]}
                   </span>
                 </div>
                 <div className="relative flex h-[140px] items-center justify-center overflow-hidden border border-graphite-700 bg-hatch font-mono text-[10px] tracking-[.1em] text-silver-muted">
                   {isOnline ? (
                     <img src={media.stream(source.id)} alt={`${source.name} preview`} className="h-full w-full object-contain" />
+                  ) : source.status === 'ended' ? (
+                    'REPLAY ENDED'
                   ) : (
                     '⊘ NO SIGNAL'
                   )}
                 </div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs [&_dt]:text-silver-muted">
                   <dt>Source</dt>
-                  <dd>{{ replay: 'Recorded video (loops)', live: 'Laptop camera', network: 'Network camera' }[source.kind]}</dd>
+                  <dd>{{ replay: 'Recorded video (plays once)', live: 'Camera', network: 'Network camera' }[source.kind]}</dd>
                   <dt>Connection</dt>
                   <dd className={cn('font-mono', isOnline ? 'text-confirmed' : 'text-signal')}>
                     {isOnline ? 'CONNECTED' : source.error || source.status.toUpperCase()}
@@ -67,7 +75,7 @@ export function CamerasPage() {
                 </dl>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="quiet" className="h-8 text-[11px]" onClick={() => void actions.sources.reconnect(source.id)}>
-                    ↻ RECONNECT
+                    {source.kind === 'replay' ? '▶ PLAY AGAIN' : '↻ RECONNECT'}
                   </Button>
                   <Button className="h-8 text-[10px] hover:border-signal" onClick={() => void actions.sources.remove(source.id)}>
                     REMOVE
@@ -84,7 +92,7 @@ export function CamerasPage() {
         <div className="grid grid-cols-3 gap-3.5">
           <SourceOption
             title="▶ RECORDED VIDEO"
-            description="Plays a saved recording on the wall as REPLAY, looping like a CCTV feed."
+            description="Plays a saved recording once on the wall as REPLAY, as if it were live."
             active={panel === 'replay'}
             onClick={() => setPanel(panel === 'replay' ? null : 'replay')}
           />

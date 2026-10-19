@@ -9,13 +9,23 @@ interface CameraTileProps {
   highlighted: boolean
   watched: boolean
   onReconnect: () => void
+  onStop: () => void
 }
 
-export function CameraTile({ source, highlighted, watched, onReconnect }: CameraTileProps) {
+export function CameraTile({ source, highlighted, watched, onReconnect, onStop }: CameraTileProps) {
   const online = source.status === 'online'
   const connecting = source.status === 'connecting'
+  const ended = source.status === 'ended'
   const live = source.kind !== 'replay'
-  const badge = online ? (live ? 'LIVE' : 'REPLAY') : connecting ? 'CONNECTING' : '⊘ OFFLINE'
+  const badge = online
+    ? live
+      ? 'LIVE'
+      : 'REPLAY'
+    : connecting
+      ? 'CONNECTING'
+      : ended
+        ? 'ENDED'
+        : '⊘ OFFLINE'
 
   return (
     <div
@@ -37,7 +47,18 @@ export function CameraTile({ source, highlighted, watched, onReconnect }: Camera
         />
       )}
 
-      {online ? (
+      {ended ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-void/80 px-4 text-center">
+          <div className="font-display text-xs tracking-[.14em] text-silver">REPLAY ENDED</div>
+          <div className="font-mono text-[11px] text-silver-muted">
+            {source.faces_seen} faces seen · alerts stay in the alert list
+          </div>
+          <div className="flex gap-2">
+            <TileButton onClick={onReconnect}>▶ PLAY AGAIN</TileButton>
+            <TileButton onClick={onStop}>✕ REMOVE</TileButton>
+          </div>
+        </div>
+      ) : online ? (
         <div className="pointer-events-none absolute inset-x-0 h-0.5 animate-scan bg-gradient-to-r from-transparent via-signal/70 to-transparent shadow-[0_0_12px_rgba(250,10,26,.6)]" />
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-void/80 px-4 text-center">
@@ -53,15 +74,7 @@ export function CameraTile({ source, highlighted, watched, onReconnect }: Camera
             {connecting ? 'CONNECTING' : 'CAMERA OFFLINE'}
           </div>
           {source.error && <div className="font-mono text-[11px] text-silver-muted">{source.error}</div>}
-          {!connecting && (
-            <button
-              type="button"
-              onClick={onReconnect}
-              className="h-[30px] cursor-pointer border border-graphite-600 bg-graphite-900 px-3.5 font-mono text-[11px] tracking-[.1em] hover:border-silver"
-            >
-              ↻ RECONNECT
-            </button>
-          )}
+          {!connecting && <TileButton onClick={onReconnect}>↻ RECONNECT</TileButton>}
         </div>
       )}
 
@@ -85,6 +98,15 @@ export function CameraTile({ source, highlighted, watched, onReconnect }: Camera
           />
           {badge}
         </span>
+        <button
+          type="button"
+          onClick={onStop}
+          title="Stop this camera"
+          aria-label={`Stop ${source.name}`}
+          className="ml-1 flex h-[22px] w-[22px] flex-none cursor-pointer items-center justify-center border border-graphite-600 bg-void/70 font-mono text-[11px] text-silver-muted hover:border-signal hover:text-signal"
+        >
+          ✕
+        </button>
       </div>
 
       {online && (
@@ -99,5 +121,17 @@ export function CameraTile({ source, highlighted, watched, onReconnect }: Camera
       )}
       <CornerBrackets />
     </div>
+  )
+}
+
+function TileButton({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="h-[30px] cursor-pointer border border-graphite-600 bg-graphite-900 px-3.5 font-mono text-[11px] tracking-[.1em] hover:border-silver"
+    >
+      {children}
+    </button>
   )
 }

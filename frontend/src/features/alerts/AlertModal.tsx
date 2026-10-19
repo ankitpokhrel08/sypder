@@ -245,6 +245,7 @@ function AlertPanel({ alert }: { alert: Alert }) {
               ✕ REJECT
             </DecisionButton>
             <DecisionButton
+              title="Not sure? Pass it to a senior reviewer for a second opinion. The alert stays unverified."
               disabled={alert.status !== 'unverified' || busy}
               onClick={() => void decide('escalated')}
               className="border-candidate hover:bg-candidate/15"

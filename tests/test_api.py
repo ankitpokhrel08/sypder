@@ -131,13 +131,13 @@ def test_operator_journey_enrol_scan_live_alert_decide(client, tmp_path):
     face = client.get(f"/api/scans/{scan['id']}/candidates/1/face.jpg")
     assert face.status_code == 200 and face.headers["content-type"] == "image/jpeg"
 
-    # Replay the 2 s recording as a looping live source: exactly one alert, however many loops.
+    # Replay the 2 s recording as a live source: one alert, then the replay ends by itself.
     source = post(client, "/api/sources", kind="replay", target=recording["id"])
     alert = wait_for(lambda: client.get("/api/alerts").json(), timeout=90)[0]
     assert alert["subject_id"] == "SUB-0001" and alert["status"] == "unverified"
     assert client.get(f"/api/alerts/{alert['id']}/face.jpg").status_code == 200
     wait_for(lambda: client.get(f"/api/sources/{source['id']}/snapshot.jpg").status_code == 200)
-    time.sleep(6)
+    wait_for(lambda: client.get("/api/sources").json()[0]["status"] == "ended", timeout=30)
     assert len(client.get("/api/alerts").json()) == 1
 
     decided = post(client, f"/api/alerts/{alert['id']}/decision", status="confirmed", note="seen")

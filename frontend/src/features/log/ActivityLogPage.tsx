@@ -57,7 +57,9 @@ export function ActivityLogPage() {
         {rows.map((r, i) => (
           <div key={`${r.time}-${i}`} role="row" className={`${COLUMNS} items-center border-b border-graphite-900 font-mono text-xs`}>
             <span className="text-silver-muted">{formatTimestamp(r.time)}</span>
-            <span className="truncate">{r.operator}</span>
+            <span className="truncate" title={r.operator === 'system' ? 'Done automatically by SPYDER' : 'Signed-in operator'}>
+              {r.operator === 'system' ? 'SPYDER (auto)' : r.operator}
+            </span>
             <span className={ACTION_COLOR[r.action] ?? 'text-silver'}>{r.action}</span>
             <span>{r.subject}</span>
             <span className="text-silver-muted">{r.outcome}</span>
@@ -65,7 +67,10 @@ export function ActivityLogPage() {
         ))}
         {rows.length === 0 && <div className="p-4 font-mono text-xs text-silver-muted">No entries.</div>}
       </div>
-      <p className="font-mono text-[11px] text-silver-muted">Entries cannot be edited or deleted.</p>
+      <p className="font-mono text-[11px] text-silver-muted">
+        Entries cannot be edited or deleted. OPERATOR is the person signed in when the action
+        happened; SPYDER (auto) marks things the system did by itself, such as raising an alert.
+      </p>
     </div>
   )
 }

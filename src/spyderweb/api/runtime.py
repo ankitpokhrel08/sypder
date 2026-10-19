@@ -34,7 +34,6 @@ from spyderweb.watch.alerts import AlertEvent, AlertManager, LiveAlert
 from spyderweb.watch.runner import FaceDecision, LiveWatch
 from spyderweb.watch.watchlist import Watchlist
 
-REPLAY_RESTART_S = 1.0
 RECONNECT_S = 3.0
 STATS_EVERY_S = 1.0
 
@@ -83,7 +82,7 @@ class SourceState:
     name: str
     kind: str  # replay | live | network
     spec: str
-    status: str = "connecting"  # connecting | online | offline | stopped
+    status: str = "connecting"  # connecting | online | offline | ended (replay finished) | stopped
     error: str = ""
     resolution: str = "—"
     fps: float = 0.0
@@ -478,10 +477,11 @@ class Runtime:
             watch.run(live)
             if state.stop.is_set():
                 break
-            # Replays loop like a CCTV feed; cameras and streams that end are reconnected.
-            if state.kind != "replay":
-                self._set_status(state, "offline", "signal lost")
-            state.stop.wait(REPLAY_RESTART_S if state.kind == "replay" else RECONNECT_S)
+            if state.kind == "replay":  # a recording plays once; "play again" restarts it
+                self._set_status(state, "ended")
+                return
+            self._set_status(state, "offline", "signal lost")  # cameras and streams reconnect
+            state.stop.wait(RECONNECT_S)
 
     def _on_frame(self, state: SourceState, frame: Frame, decisions: list[FaceDecision]) -> None:
         state.latest_jpeg = to_jpeg(annotate(frame.image, decisions))

@@ -77,7 +77,7 @@ export interface Source {
   id: string
   name: string
   kind: SourceKind
-  status: 'connecting' | 'online' | 'offline' | 'stopped'
+  status: 'connecting' | 'online' | 'offline' | 'ended' | 'stopped'
   error: string
   resolution: string
   fps: number
