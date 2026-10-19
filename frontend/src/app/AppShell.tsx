@@ -1,12 +1,9 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
-import mark from '../assets/spyder-mark.png'
 import { AlertModal } from '../features/alerts/AlertModal'
 import { cn } from '../lib/cn'
-import { formatCount } from '../lib/format'
-import { falseAlarmLabel, modelLabel } from '../lib/matching'
 import { useStore } from '../state/context'
-import { facesSeen } from '../state/selectors'
+import { StatusBar } from './StatusBar'
 
 const NAV = [
   { to: '/', glyph: '◎', label: 'CMD', title: 'Command Centre' },
@@ -62,45 +59,6 @@ function BackendBanner() {
     )
   }
   return null
-}
-
-function StatusBar() {
-  const { state } = useStore()
-  const system = state.system
-  const online = state.sources.filter((s) => s.status === 'online').length
-  const stats: [string, string][] = [
-    ['MODEL', modelLabel(system?.model)],
-    ['THRESHOLD', system ? `${system.threshold.toFixed(2)}${system.threshold_source === 'provisional' ? '*' : ''}` : '—'],
-    ['FALSE ALARMS', system ? falseAlarmLabel(system.target_fpir) : '—'],
-    ['CAMERAS', `${online}/${state.sources.length}`],
-    ['FACES', formatCount(facesSeen(state))],
-    ['WATCHLIST', String(state.subjects.length)],
-  ]
-
-  return (
-    <header className="col-span-2 flex min-w-0 items-center gap-5 border-b border-graphite-700 bg-void-raised pr-4">
-      <div className="flex h-full w-[76px] items-center justify-center border-r border-graphite-700">
-        <img src={mark} alt="" className="h-[34px] w-[34px] drop-shadow-[0_0_8px_rgba(250,10,26,.5)]" />
-      </div>
-      <div className="font-display text-[15px] tracking-[.32em] text-glow">
-        SP<span className="text-signal text-glow-signal">Y</span>DER
-      </div>
-      <div className="flex min-w-0 flex-1 items-center gap-[18px] overflow-hidden font-mono text-[11px] tracking-[.06em] whitespace-nowrap text-silver-muted">
-        {stats.map(([label, value]) => (
-          <span key={label} title={label === 'THRESHOLD' && value.endsWith('*') ? 'Provisional — run calibration' : undefined}>
-            {label} <b className="font-medium text-silver">{value}</b>
-          </span>
-        ))}
-      </div>
-      <div className="flex items-center gap-3.5 font-mono text-[11px] whitespace-nowrap">
-        <span className="flex items-center gap-1.5" title={state.connected ? 'Live connection' : 'Reconnecting…'}>
-          <span className={cn('h-1.5 w-1.5 rounded-full', state.connected ? 'bg-confirmed' : 'animate-blink bg-signal')} />
-          {state.operator}
-        </span>
-        <span className="text-[13px]">{state.clock}</span>
-      </div>
-    </header>
-  )
 }
 
 function NavRail() {
