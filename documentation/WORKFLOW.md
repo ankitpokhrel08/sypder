@@ -8,7 +8,7 @@ One shot person identification from low resolution surveillance video using deep
 |---|---|
 | [`sic_proposal_ai.pdf`](./sic_proposal_ai.pdf) | Original proposal. The problem statement is fixed, but tools and techniques may adapt. |
 | `WORKFLOW.md` (this file) | How we build it: decisions, architecture, milestones, evaluation. |
-| [`UI_DESIGN_PROMPT.md`](./UI_DESIGN_PROMPT.md) | Prompt for Claude Design to produce the frontend. |
+| [`design/prototype/`](./design/prototype/) | Interactive UI prototype the frontend was built from. |
 | [`assets/spyder-logo.png`](./assets/spyder-logo.png) | Logo and the source of the colour palette. |
 
 ---
@@ -33,7 +33,7 @@ One shot person identification from low resolution surveillance video using deep
 | D14 | Subgroups reported: self-reported **gender** and **eyewear** only, both optional, with group sizes stated. |
 | D15 | Distractors / non-mated set: the **TinyFace distractor set**. |
 | D16 | Language: enrolled people are **subjects**, and matches are **"CANDIDATE MATCH — UNVERIFIED"**. No "criminal" framing anywhere in the code, UI or report. |
-| D17 | Frontend: **React + TypeScript + Vite + Tailwind + Framer Motion**, designed in Claude Design. Backend: **FastAPI** with REST, WebSocket (alerts, progress) and MJPEG (video). |
+| D17 | Frontend: **React + TypeScript + Vite + Tailwind + Framer Motion**. Backend: **FastAPI** with REST, WebSocket (alerts, progress) and MJPEG (video). |
 | D18 | Enrolment is **one photo by default** (one shot). Using several photos is an experiment (E3b), not the default. |
 | D19 | Alerts: **one per track**, updated in place with the best frame, with a **60 s cooldown** per subject per source. |
 | D20 | Web lookup of matched people is **future work only**, never built. |
@@ -147,7 +147,6 @@ sic_project/
 ├── documentation/
 │   ├── sic_proposal_ai.pdf
 │   ├── WORKFLOW.md
-│   ├── UI_DESIGN_PROMPT.md
 │   ├── assets/spyder-logo.png
 │   ├── decisions/            ADR-NNN-title.md
 │   ├── consent/              consent form, data handling procedure
@@ -166,7 +165,7 @@ sic_project/
 │   ├── storage/              db.py, repositories.py, gc.py
 │   ├── api/                  app.py, routes/, ws.py, mjpeg.py
 │   └── cli.py                Typer app: spyderweb …
-├── frontend/                 React app (from Claude Design)
+├── frontend/                 React app
 ├── eval/
 │   ├── degradation/          parameterised chain
 │   ├── metrics/              fpir.py, fnir.py, cmc.py, erc.py
@@ -273,7 +272,7 @@ SQLite tables: `subjects`, `subject_photos`, `quickscans`, `sources`, `alerts`, 
 | PAR | pretrained PA-100K model | attributes below a confidence floor are hidden |
 | Super-resolution (E9) | CodeFormer / GFPGAN | stretch only |
 | Backend | FastAPI, Uvicorn, Typer, Pydantic | |
-| Frontend | React, TS, Vite, Tailwind, Framer Motion | from Claude Design |
+| Frontend | React, TS, Vite, Tailwind, Framer Motion | |
 | Storage | SQLite (via SQLModel or plain `sqlite3`) | |
 | Quality tooling | `ruff`, `pytest`, `pre-commit`, type hints | |
 
@@ -332,7 +331,7 @@ Milestones are done strictly in order. A gate must pass before the next mileston
 
 ### M6 — API, frontend, quick-scan, PAR
 - FastAPI routes, WebSocket alerts and progress, MJPEG for live tiles.
-- Frontend from Claude Design, wired to the API using the sample payloads in `UI_DESIGN_PROMPT.md`.
+- Frontend built from the UI prototype and wired to the API.
 - Quick-scan (arm live from now, plus an optional recorded scan).
 - PAR with the abstention rule; the confirm / reject / escalate flow.
 

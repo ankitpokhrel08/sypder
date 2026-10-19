@@ -89,7 +89,7 @@ eval/            experiment scripts and results
 configs/         YAML configuration and degradation sweeps
 scripts/         one-off tools (AdaFace ONNX export)
 tests/           backend tests (model tests skip if models are not downloaded)
-documentation/   proposal, workflow, UI prompt and design reference, decisions
+documentation/   proposal, workflow, UI prototype, decisions
 ```
 
 ## Data and licences
