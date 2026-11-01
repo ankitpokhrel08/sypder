@@ -88,7 +88,7 @@ export function CamerasPage() {
       )}
 
       <section className="flex flex-col gap-3">
-        <SectionLabel>// ADD SOURCE</SectionLabel>
+        <SectionLabel>ADD SOURCE</SectionLabel>
         <div className="grid grid-cols-3 gap-3.5">
           <SourceOption
             title="▶ RECORDED VIDEO"
@@ -243,7 +243,7 @@ function SourceOption({
       )}
     >
       <span className="flex items-center justify-between">
-        <span className="font-display text-[13px] tracking-[.08em]">{title}</span>
+        <span className="font-sans font-semibold text-[13px] tracking-[.03em]">{title}</span>
         {badge && (
           <span className="border border-graphite-600 px-1.5 py-px font-mono text-[9px] tracking-[.1em] text-silver-muted">{badge}</span>
         )}

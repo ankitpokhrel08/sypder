@@ -72,7 +72,7 @@ function SearchSetup() {
   return (
     <div className="grid grid-cols-2 gap-4">
       <section className="flex flex-col gap-2.5 border border-graphite-700 bg-graphite-900/75 p-4">
-        <SectionLabel>01 // PICK SUBJECT</SectionLabel>
+        <SectionLabel>01 · PICK SUBJECT</SectionLabel>
         <div className="flex max-h-[340px] flex-col gap-1 overflow-auto">
           {quickId && (
             <TemplateOption
@@ -102,7 +102,7 @@ function SearchSetup() {
       </section>
 
       <section className="flex flex-col gap-2.5 border border-graphite-700 bg-graphite-900/75 p-4">
-        <SectionLabel>02 // CHOOSE RECORDINGS</SectionLabel>
+        <SectionLabel>02 · CHOOSE RECORDINGS</SectionLabel>
         <div className="flex max-h-[260px] flex-col gap-2 overflow-auto">
           {state.recordings.map((r) => (
             <label
@@ -137,7 +137,7 @@ function SearchSetup() {
           accept="video/*"
           onPhoto={(file) => void upload(file)}
           className="h-[96px]"
-          icon={<span className="font-display text-lg text-signal">▶</span>}
+          icon={<span className="font-sans font-semibold text-lg text-signal">▶</span>}
         />
         <Button
           variant="primary"
@@ -189,7 +189,7 @@ function SearchProgress({ scan }: { scan: Scan }) {
   return (
     <section className="flex flex-col gap-3.5 border border-graphite-700 bg-graphite-900/75 p-[18px]">
       <div className="flex items-baseline justify-between">
-        <SectionLabel>// {scan.status === 'searching' ? 'SEARCHING' : 'PROCESSING'}</SectionLabel>
+        <SectionLabel>{scan.status === 'searching' ? 'SEARCHING' : 'PROCESSING'}</SectionLabel>
         <span className="font-mono text-[28px]">{percent}%</span>
       </div>
       <ProgressBar value={percent} className="h-1.5" />
@@ -215,14 +215,14 @@ function MatchResults({ scan }: { scan: Scan }) {
     <div className="flex flex-col gap-4">
       {videos.map((video) => (
         <section key={video} className="flex flex-col gap-3 border border-graphite-700 bg-graphite-900/75 p-4">
-          <SectionLabel>// VIDEO TIMELINE · {video}</SectionLabel>
+          <SectionLabel>VIDEO TIMELINE · {video}</SectionLabel>
           <div className="relative h-14 border border-graphite-700 bg-void-raised">
             {result.candidates
               .filter((c) => c.video === video)
               .map((c) => (
                 <div
                   key={c.rank}
-                  className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-candidate shadow-[0_0_8px_#F5A524]"
+                  className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-candidate"
                   style={{ left: `${Math.min(99.5, c.position * 100)}%` }}
                 >
                   <span className="absolute -top-0.5 left-1 font-mono text-[10px] whitespace-nowrap text-candidate">
@@ -253,7 +253,7 @@ function MatchResults({ scan }: { scan: Scan }) {
               RESULT_COLUMNS,
             )}
           >
-            <span className="font-display text-lg text-silver-muted">{c.rank}</span>
+            <span className="font-sans font-semibold text-lg text-silver-muted">{c.rank}</span>
             <span className="relative h-[88px] overflow-hidden border border-graphite-600 bg-graphite-800">
               <Photo src={media.candidateFace(scan.id, c.rank)} alt={`Candidate ${c.rank}`} shape="thumb" />
             </span>
@@ -281,15 +281,15 @@ function NoMatchResult({ scan }: { scan: Scan }) {
   const result = scan.result!
   const closest = Math.max(0, result.best_score ?? 0)
   return (
-    <div className="grid cut-16 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-8 border border-rejected bg-graphite-900/60 p-10">
+    <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] items-center gap-8 border border-rejected bg-graphite-900/60 p-10">
       <div className="flex flex-col items-center gap-[18px]">
         <div className="relative flex h-[140px] w-[140px] items-center justify-center rounded-full border border-rejected">
           <div className="absolute inset-[18px] rounded-full border border-dashed border-graphite-600" />
           <div className="absolute -top-2.5 -bottom-2.5 left-1/2 w-px bg-graphite-600" />
           <div className="absolute top-1/2 -right-2.5 -left-2.5 h-px bg-graphite-600" />
-          <span className="font-display text-[28px] text-silver-muted">0</span>
+          <span className="font-sans font-semibold text-[28px] text-silver-muted">0</span>
         </div>
-        <div className="font-display text-2xl tracking-[.16em] text-glow">NO MATCH FOUND</div>
+        <div className="font-sans font-semibold text-2xl tracking-[.03em]">NO MATCH FOUND</div>
         <p className="max-w-[320px] text-center text-[13px] leading-normal text-silver-muted">
           No face in the selected recordings scored above the match threshold. This is a result, not
           an error.
@@ -309,7 +309,7 @@ function NoMatchResult({ scan }: { scan: Scan }) {
               style={{ width: `${closest * 100}%` }}
             />
             <div
-              className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-signal shadow-[0_0_8px_#FA0A1A]"
+              className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-signal"
               style={{ left: `${result.threshold * 100}%` }}
             />
           </div>

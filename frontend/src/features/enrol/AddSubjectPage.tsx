@@ -94,7 +94,7 @@ function EnrolFlow({ fromQuickScan }: { fromQuickScan: boolean }) {
           const current = n === step
           return (
             <li key={label} className="flex flex-col gap-2" aria-current={current ? 'step' : undefined}>
-              <div className={cn('h-[3px]', n <= step ? 'bg-signal' : 'bg-graphite-700', current && 'shadow-[0_0_10px_#FA0A1A]')} />
+              <div className={cn('h-[3px]', n <= step ? 'bg-signal' : 'bg-graphite-700', current && '')} />
               <div
                 className={cn(
                   'flex gap-2 font-mono text-[11px] tracking-[.08em]',
@@ -109,7 +109,7 @@ function EnrolFlow({ fromQuickScan }: { fromQuickScan: boolean }) {
         })}
       </ol>
 
-      <div className="relative min-h-[440px] cut-16 border border-graphite-700 bg-graphite-900/75 p-6">
+      <div className="relative min-h-[440px] border border-graphite-700 bg-graphite-900/75 p-6">
         {step === 1 && <PhotoStep busy={busy} onPhoto={(f) => void choosePhoto(f)} />}
         {step === 2 && analysis && photoUrl && (
           <DetectStep analysis={analysis} photoUrl={photoUrl} minQuality={state.system?.quality_gate ?? 0} />
@@ -153,7 +153,7 @@ function PhotoStep({ busy, onPhoto }: { busy: boolean; onPhoto: (file: File) => 
         onPhoto={onPhoto}
         className="min-h-[360px]"
         icon={
-          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-signal text-2xl text-signal shadow-[0_0_16px_rgba(250,10,26,.35)]">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border border-signal text-2xl text-signal">
             +
           </span>
         }
@@ -203,7 +203,7 @@ function DetectStep({
       >
         <img src={photoUrl} alt="Reference" className="absolute inset-0 h-full w-full" />
         <div
-          className="absolute animate-reticle border-[1.5px] border-signal shadow-[0_0_14px_rgba(250,10,26,.45)]"
+          className="absolute animate-reticle border-[1.5px] border-signal"
           style={{ left: `${x1 * 100}%`, top: `${y1 * 100}%`, width: `${(x2 - x1) * 100}%`, height: `${(y2 - y1) * 100}%` }}
         >
           <span className="absolute bottom-full -left-px bg-signal px-[5px] py-px font-mono text-[9px] text-lens">FACE 1</span>
@@ -211,14 +211,14 @@ function DetectStep({
         {face.landmarks.map(([x, y]) => (
           <span
             key={`${x}-${y}`}
-            className="absolute -mt-[3px] -ml-[3px] h-1.5 w-1.5 rounded-full bg-lens shadow-[0_0_6px_#FA0A1A]"
+            className="absolute -mt-[3px] -ml-[3px] h-1.5 w-1.5 rounded-full bg-lens"
             style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
           />
         ))}
       </div>
       <div className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="font-display text-base tracking-[.08em]">
+          <span className="font-sans font-semibold text-base tracking-[.03em]">
             {analysis.faces.length} FACE{analysis.faces.length > 1 ? 'S' : ''} FOUND
           </span>
           <span
@@ -286,7 +286,7 @@ function LearnStep({ photoUrl }: { photoUrl: string }) {
       <img
         src={mark}
         alt=""
-        className="absolute top-1/2 left-1/2 h-[260px] w-[260px] -translate-x-1/2 -translate-y-1/2 drop-shadow-[0_0_24px_rgba(250,10,26,.4)] transition-opacity duration-800"
+        className="absolute top-1/2 left-1/2 h-[260px] w-[260px] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-800"
         style={{ opacity: phase === 'merged' ? 1 : 0.15 }}
       />
       {VARIANTS.map((v) => (
@@ -309,7 +309,7 @@ function LearnStep({ photoUrl }: { photoUrl: string }) {
         </motion.div>
       ))}
       <div
-        className="absolute top-[56.5%] left-[49%] -m-[7px] h-3.5 w-3.5 rounded-full bg-lens shadow-[0_0_18px_8px_rgba(250,10,26,.8),0_0_50px_20px_rgba(250,10,26,.35)] transition-opacity delay-400 duration-600"
+        className="absolute top-[56.5%] left-[49%] -m-[7px] h-3.5 w-3.5 rounded-full bg-lens transition-opacity delay-400 duration-600"
         style={{ opacity: phase === 'merged' ? 1 : 0 }}
       />
       <div className="absolute inset-x-0 bottom-0 text-center font-mono text-xs tracking-[.06em]">{caption}</div>
@@ -376,8 +376,8 @@ function ArmedStep({
 }) {
   return (
     <div className="flex min-h-[390px] flex-col items-center justify-center gap-4 text-center">
-      <img src={mark} alt="" className="h-[150px] w-[150px] drop-shadow-[0_0_22px_rgba(250,10,26,.55)]" />
-      <div className="font-display text-[28px] tracking-[.16em] [text-shadow:0_0_22px_rgba(208,208,224,.4)]">
+      <img src={mark} alt="" className="h-[150px] w-[150px]" />
+      <div className="font-sans font-semibold text-[28px] tracking-[.03em]">
         SUBJECT ARMED
       </div>
       <div className="font-mono text-[13px]">

@@ -45,8 +45,8 @@ export function SubjectProfile() {
         <TextLink onClick={() => navigate('/watchlist')}>← WATCHLIST</TextLink>
       </div>
       <div className="grid grid-cols-[320px_minmax(0,1fr)] gap-5">
-        <aside className="flex cut-14 flex-col gap-3.5 border border-graphite-700 bg-graphite-900/80 p-4">
-          <SectionLabel>// SUBJECT PROFILE</SectionLabel>
+        <aside className="flex flex-col gap-3.5 border border-graphite-700 bg-graphite-900/80 p-4">
+          <SectionLabel>SUBJECT PROFILE</SectionLabel>
           <div className="relative aspect-[4/5] overflow-hidden border border-graphite-600 bg-hatch">
             <Photo src={media.subjectPhoto(detail.id)} alt={detail.name} shape="portrait" />
             <span className="absolute bottom-2 left-2 bg-void/80 px-[7px] py-0.5 font-mono text-[10px] text-silver-muted">
@@ -54,7 +54,7 @@ export function SubjectProfile() {
             </span>
           </div>
           <div className="flex flex-col gap-1">
-            <span className="font-display text-lg tracking-[.06em]">{detail.name}</span>
+            <span className="font-sans font-semibold text-lg tracking-[.03em]">{detail.name}</span>
             <span className="font-mono text-xs text-silver-muted">
               {detail.id}
               {detail.alias && ` · alias ${detail.alias}`}
@@ -93,7 +93,7 @@ export function SubjectProfile() {
           </div>
 
           <section className="flex flex-col border border-graphite-700 bg-graphite-900/70 p-4">
-            <SectionLabel className="mb-3">// ALERT HISTORY</SectionLabel>
+            <SectionLabel className="mb-3">ALERT HISTORY</SectionLabel>
             {detail.history.length === 0 && (
               <p className="border-t border-graphite-700 pt-3 font-mono text-[11px] text-silver-muted">
                 No sightings yet. Still watching.

@@ -28,7 +28,7 @@ export function SettingsPage() {
       <PageHeader label="SETTINGS & CALIBRATION" title="CALIBRATION" />
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4">
         <div className="flex flex-col gap-4">
-          <Card label="// RECOGNITION MODEL">
+          <Card label="RECOGNITION MODEL">
             <div role="radiogroup" aria-label="Recognition model" className="flex flex-col gap-2.5">
               {MODELS.map((model) => {
                 const selected = model === system.model
@@ -55,7 +55,7 @@ export function SettingsPage() {
                       <span className={cn('h-1.5 w-1.5 rounded-full', selected && 'bg-signal')} />
                     </span>
                     <span className="flex flex-col gap-0.5">
-                      <span className="font-display text-xs tracking-[.08em]">{MODEL_LABELS[model].name}</span>
+                      <span className="font-sans font-semibold text-xs tracking-[.03em]">{MODEL_LABELS[model].name}</span>
                       <span className="text-xs text-silver-muted">
                         {installed ? MODEL_LABELS[model].description : 'Not installed — see scripts/export_adaface_onnx.py'}
                       </span>
@@ -69,7 +69,7 @@ export function SettingsPage() {
             </p>
           </Card>
 
-          <Card label="// TARGET FALSE-ALARM RATE">
+          <Card label="TARGET FALSE-ALARM RATE">
             <div role="radiogroup" aria-label="Target false-alarm rate" className="grid grid-cols-3 border border-graphite-600">
               {FALSE_ALARM_OPTIONS.map((option) => {
                 const selected = Math.abs(option.fpir - system.target_fpir) < 1e-9
@@ -107,7 +107,7 @@ export function SettingsPage() {
             )}
           </Card>
 
-          <Card label="// MINIMUM FACE QUALITY" aside={<span className="font-mono text-[13px]">{gateValue}%</span>}>
+          <Card label="MINIMUM FACE QUALITY" aside={<span className="font-mono text-[13px]">{gateValue}%</span>}>
             <input
               type="range"
               min={0}
@@ -147,9 +147,9 @@ function StrangerScores({
   if (scores.length === 0) {
     return (
       <section className="flex flex-col gap-3.5 border border-graphite-700 bg-graphite-900/75 p-[18px]">
-        <SectionLabel>// HOW SIMILAR STRANGERS SCORE</SectionLabel>
+        <SectionLabel>HOW SIMILAR STRANGERS SCORE</SectionLabel>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 border border-dashed border-graphite-600 p-10 text-center">
-          <span className="font-display text-sm tracking-[.12em]">NO CALIBRATION DATA YET</span>
+          <span className="font-sans font-semibold text-sm tracking-[.03em]">NO CALIBRATION DATA YET</span>
           <p className="max-w-md text-xs leading-relaxed text-silver-muted">
             This chart shows how similar faces of <b>different people</b> score, and where the
             threshold cuts them off. It appears after running <code>spyderweb calibrate</code> on the
@@ -171,7 +171,7 @@ function StrangerScores({
 
   return (
     <section className="flex flex-col gap-3.5 border border-graphite-700 bg-graphite-900/75 p-[18px]">
-      <SectionLabel>// HOW SIMILAR STRANGERS SCORE</SectionLabel>
+      <SectionLabel>HOW SIMILAR STRANGERS SCORE</SectionLabel>
       <div className="relative mt-5 h-[300px] border-b border-l border-graphite-600">
         <div className="absolute inset-0 flex items-end gap-0.5 px-0.5">
           {counts.map((count, i) => (
@@ -182,7 +182,7 @@ function StrangerScores({
             />
           ))}
         </div>
-        <div className="absolute -top-5 bottom-0 w-0.5 bg-signal shadow-[0_0_10px_#FA0A1A]" style={{ left: `${percent(threshold)}%` }}>
+        <div className="absolute -top-5 bottom-0 w-0.5 bg-signal" style={{ left: `${percent(threshold)}%` }}>
           <span className="absolute top-0 left-1.5 font-mono text-[11px] whitespace-nowrap text-signal">
             THRESHOLD {threshold.toFixed(2)}
           </span>
