@@ -12,7 +12,6 @@ import { useStore } from '../../state/context'
 import { isPending, openAlert, subjectById } from '../../state/selectors'
 import { HoldToConfirm } from './HoldToConfirm'
 import { SimilarityGauge } from './SimilarityGauge'
-import { WebLines } from './WebLines'
 
 const HEADER: Record<AlertStatus, { title: string; border: string; text: string; bg: string }> = {
   unverified: {
@@ -94,13 +93,12 @@ function AlertPanel({ alert }: { alert: Alert }) {
         aria-modal="true"
         aria-label={header.title}
         className={cn(
-          'fixed top-[58px] right-4 bottom-10 z-[62] flex w-[min(760px,calc(100vw-120px))] cut-18 flex-col border bg-[#0C0D12]',
+          'fixed top-[58px] right-4 bottom-10 z-[62] flex w-[min(760px,calc(100vw-120px))] flex-col border bg-[#0C0D12]',
           header.border,
-          pending && 'animate-pulse-candidate',
         )}
       >
         <div className={cn('flex items-center justify-between gap-3 border-b px-[18px] py-3.5', header.border, header.bg)}>
-          <span className={cn('font-display text-[15px] tracking-[.1em]', header.text)}>{header.title}</span>
+          <span className={cn('font-sans font-semibold text-[15px] tracking-[.03em]', header.text)}>{header.title}</span>
           <span className="flex items-center gap-3.5">
             <span className="font-mono text-xs">{alert.id}</span>
             <button
@@ -126,7 +124,6 @@ function AlertPanel({ alert }: { alert: Alert }) {
                 shape="portrait"
                 className="object-contain"
               />
-              <Reticle />
             </FaceBox>
             <SimilarityGauge similarity={alert.similarity} threshold={threshold} />
           </div>
@@ -198,7 +195,7 @@ function AlertPanel({ alert }: { alert: Alert }) {
               ))}
             </div>
             <div className="flex flex-col gap-2 border border-graphite-700 bg-graphite-900/80 p-3">
-              <BoxLabel>// SUBJECT CARD</BoxLabel>
+              <BoxLabel>SUBJECT CARD</BoxLabel>
               <div className="flex items-baseline justify-between">
                 <span className="text-[15px] font-semibold">{alert.subject_name}</span>
                 <span className="font-mono text-[11px] text-silver-muted">{alert.subject_id}</span>
@@ -265,8 +262,6 @@ function AlertPanel({ alert }: { alert: Alert }) {
           </div>
         </div>
       </div>
-      {/* Rendered after the modal so its ref is attached before the lines are measured. */}
-      <WebLines cameraId={alert.source_id} modalRef={modalRef} />
     </>
   )
 }
@@ -297,25 +292,12 @@ function FaceBox({
   )
 }
 
-/** Red targeting reticle that locks onto the captured face. */
-function Reticle() {
-  const tick = 'absolute bg-signal'
-  return (
-    <div className="pointer-events-none absolute top-1/2 left-1/2 -mt-[32%] -ml-[32%] aspect-square w-[64%] animate-reticle rounded-full border-[1.5px] border-signal shadow-[0_0_12px_rgba(250,10,26,.6)]">
-      <span className={cn(tick, '-top-2.5 left-1/2 h-3.5 w-[1.5px]')} />
-      <span className={cn(tick, '-bottom-2.5 left-1/2 h-3.5 w-[1.5px]')} />
-      <span className={cn(tick, 'top-1/2 -left-2.5 h-[1.5px] w-3.5')} />
-      <span className={cn(tick, 'top-1/2 -right-2.5 h-[1.5px] w-3.5')} />
-    </div>
-  )
-}
-
 function DecisionButton({ className, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
       className={cn(
-        'h-11 cursor-pointer border bg-transparent font-display text-[11px] tracking-[.12em] disabled:cursor-not-allowed disabled:opacity-40',
+        'h-11 cursor-pointer border bg-transparent font-sans font-semibold text-[11px] tracking-[.03em] disabled:cursor-not-allowed disabled:opacity-40',
         className,
       )}
       {...props}

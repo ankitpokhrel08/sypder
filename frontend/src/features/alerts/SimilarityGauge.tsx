@@ -27,7 +27,6 @@ export function SimilarityGauge({ similarity, threshold }: { similarity: number;
           fill="none"
           pathLength={100}
           strokeDasharray={`${Math.round(similarity * 100)} 100`}
-          className="drop-shadow-[0_0_6px_rgba(245,165,36,.6)]"
         />
         <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#FA0A1A" strokeWidth="3" />
         <text x={tx} y={ty} fill="#FA0A1A" fontSize="10" fontFamily="JetBrains Mono" textAnchor="end">

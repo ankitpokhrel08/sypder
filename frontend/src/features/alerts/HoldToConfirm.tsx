@@ -52,7 +52,7 @@ export function HoldToConfirm({
         if ((e.key === ' ' || e.key === 'Enter') && !timer.current) start()
       }}
       onKeyUp={stop}
-      className="relative h-11 cursor-pointer overflow-hidden border border-confirmed bg-confirmed/8 font-display text-[11px] tracking-[.12em] select-none disabled:cursor-default"
+      className="relative h-11 cursor-pointer overflow-hidden border border-confirmed bg-confirmed/8 font-sans font-semibold text-[11px] tracking-[.03em] select-none disabled:cursor-default"
     >
       <span className="absolute inset-y-0 left-0 bg-confirmed/45" style={{ width: `${progress}%` }} />
       <span className="relative">{label}</span>
