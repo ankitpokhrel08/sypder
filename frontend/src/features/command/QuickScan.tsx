@@ -21,11 +21,11 @@ export function QuickScan() {
   const photo = photoUrl ?? (id ? media.quickScanPhoto(id) : null)
 
   return (
-    <section className="relative flex cut-14 flex-col gap-3 border border-graphite-600 bg-graphite-900/80 p-4">
+    <section className="relative flex flex-col gap-3 border border-graphite-600 bg-graphite-900/80 p-4">
       <div className="flex items-center justify-between">
-        <SectionLabel>// QUICK SCAN</SectionLabel>
+        <SectionLabel>QUICK SCAN</SectionLabel>
         {watching && (
-          <span className="flex items-center gap-1.5 bg-signal px-2 py-[3px] font-mono text-[10px] tracking-[.12em] text-lens shadow-[0_0_16px_rgba(250,10,26,.5)]">
+          <span className="flex items-center gap-1.5 bg-signal px-2 py-[3px] font-mono text-[10px] tracking-[.12em] text-lens">
             <span className="h-1.5 w-1.5 animate-blink rounded-full bg-lens" />
             LIVE WATCH ARMED
           </span>
@@ -44,7 +44,7 @@ export function QuickScan() {
           <div className="relative h-[120px] w-24 overflow-hidden border border-graphite-600 bg-graphite-800">
             {photo && <img src={photo} alt="Uploaded face" className="absolute inset-0 h-full w-full object-cover grayscale" />}
             {phase === 'analyzing' && (
-              <div className="absolute inset-x-0 h-0.5 animate-scan-fast bg-signal shadow-[0_0_10px_#FA0A1A]" />
+              <div className="absolute inset-x-0 h-0.5 animate-scan-fast bg-signal" />
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-2">
@@ -135,7 +135,7 @@ export function QuickScan() {
 
       {phase === 'no-match' && scan?.result && (
         <div className="flex flex-col gap-2 border border-rejected bg-void-raised p-3">
-          <div className="flex items-center gap-2 font-display text-xs tracking-[.12em]">
+          <div className="flex items-center gap-2 font-sans font-semibold text-xs tracking-[.03em]">
             <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border-[1.5px] border-rejected text-[10px] text-silver-muted">
               ✕
             </span>
@@ -159,7 +159,7 @@ export function QuickScan() {
 
       {phase === 'found' && scan?.result && (
         <div className="flex flex-col gap-2 border border-candidate bg-candidate/8 p-3">
-          <div className="font-display text-[11px] tracking-[.12em] text-candidate">
+          <div className="font-sans font-semibold text-[11px] tracking-[.03em] text-candidate">
             ⚠ {scan.result.candidates.length} CANDIDATE MATCH(ES) — UNVERIFIED
           </div>
           <div className="font-mono text-[11px] text-silver-muted">
@@ -189,7 +189,6 @@ export function QuickScan() {
         </div>
       )}
 
-      <span className="pointer-events-none absolute top-0 left-0 h-3.5 w-3.5 border-t border-l border-signal" />
     </section>
   )
 }

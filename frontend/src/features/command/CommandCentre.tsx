@@ -41,14 +41,14 @@ function CameraWall() {
   return (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        <SectionLabel>// CAMERA WALL</SectionLabel>
+        <SectionLabel>CAMERA WALL</SectionLabel>
         <span className="font-mono text-[11px] text-silver-muted">
           {online} / {state.sources.length} CAMERAS ONLINE{offline > 0 && ` · ${offline} OFFLINE`}
         </span>
       </div>
       {state.sources.length === 0 ? (
         <div className="flex aspect-[32/9] flex-col items-center justify-center gap-3 border border-dashed border-graphite-600 bg-void/40 text-center">
-          <div className="font-display text-sm tracking-[.12em]">NO CAMERAS YET</div>
+          <div className="font-sans font-semibold text-sm tracking-[.03em]">NO CAMERAS YET</div>
           <p className="max-w-md text-xs leading-relaxed text-silver-muted">
             Add the laptop camera, or replay a recorded video as a live feed. SPYDER watches every
             camera for the subjects on the watchlist.
@@ -80,9 +80,9 @@ function WatchlistStrip() {
   const navigate = useNavigate()
 
   return (
-    <section className="flex cut-12 flex-col gap-3 border border-graphite-700 bg-graphite-900/70 p-3.5">
+    <section className="flex flex-col gap-3 border border-graphite-700 bg-graphite-900/70 p-3.5">
       <div className="flex items-baseline justify-between">
-        <SectionLabel>// WATCHLIST · {state.subjects.length}</SectionLabel>
+        <SectionLabel>WATCHLIST · {state.subjects.length}</SectionLabel>
         <TextLink onClick={() => navigate('/watchlist')}>VIEW ALL →</TextLink>
       </div>
       {state.subjects.length === 0 ? (
@@ -133,9 +133,9 @@ const FEED_COLOR: Record<FeedLine['kind'], string> = {
 function ActivityFeed() {
   const { state } = useStore()
   return (
-    <section className="flex min-h-0 cut-12 flex-col gap-2.5 border border-graphite-700 bg-void-raised/85 p-3.5">
+    <section className="flex min-h-0 flex-col gap-2.5 border border-graphite-700 bg-void-raised/85 p-3.5">
       <div className="flex items-baseline justify-between">
-        <SectionLabel>// ACTIVITY FEED</SectionLabel>
+        <SectionLabel>ACTIVITY FEED</SectionLabel>
         <span className={cn('font-mono text-[10px]', state.connected ? 'text-confirmed' : 'text-signal')}>
           ● {state.connected ? 'STREAMING' : 'RECONNECTING'}
         </span>
@@ -164,14 +164,14 @@ function AlertStack() {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <SectionLabel>// UNCHECKED ALERTS · {rest.length + (top ? 1 : 0)}</SectionLabel>
+      <SectionLabel>UNCHECKED ALERTS · {rest.length + (top ? 1 : 0)}</SectionLabel>
       {top ? (
         <>
-          <div className="relative pb-3">
+          <div className="relative">
             <button
               type="button"
               onClick={() => actions.openAlert(top.id)}
-              className="relative z-[2] grid w-full cursor-pointer animate-pulse-candidate grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 border border-candidate bg-[#1A160E] p-3 text-left hover:bg-[#221C10]"
+              className="relative z-[2] grid w-full cursor-pointer grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 border border-candidate bg-[#1A160E] p-3 text-left hover:bg-[#221C10]"
             >
               <span className="relative h-11 w-11 overflow-hidden bg-graphite-700">
                 <Photo src={media.alertFace(top.id, top.updated_at)} alt="Captured face" shape="avatar" />
@@ -189,12 +189,6 @@ function AlertStack() {
               </span>
               <span className="font-mono text-lg text-candidate">{top.similarity.toFixed(2)}</span>
             </button>
-            {rest.length > 0 && (
-              <>
-                <div className="absolute inset-x-2 bottom-1.5 z-[1] h-5 border border-candidate/50 bg-[#141210]" />
-                <div className="absolute inset-x-4 bottom-0 h-5 border border-candidate/30 bg-[#100F0D]" />
-              </>
-            )}
           </div>
           {rest.slice(0, 4).map((alert) => (
             <button
