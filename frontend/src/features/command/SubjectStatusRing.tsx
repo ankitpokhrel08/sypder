@@ -11,7 +11,7 @@ export function SubjectStatusRing({ subject, size = 'h-12 w-12' }: { subject: Su
       className={cn(
         'relative rounded-full border-2 p-0.5',
         size,
-        seen ? 'border-solid border-candidate shadow-[0_0_10px_rgba(245,165,36,.4)]' : 'border-dashed border-silver-muted',
+        seen ? 'border-solid border-candidate' : 'border-dashed border-silver-muted',
       )}
     >
       <span className="relative block h-full w-full overflow-hidden rounded-full bg-graphite-800">

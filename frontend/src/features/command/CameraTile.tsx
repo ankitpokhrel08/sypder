@@ -1,6 +1,5 @@
 import { media } from '../../api/client'
 import type { Source } from '../../api/types'
-import { CornerBrackets } from '../../components/ui'
 import { cn } from '../../lib/cn'
 
 interface CameraTileProps {
@@ -49,7 +48,7 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
 
       {ended ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-void/80 px-4 text-center">
-          <div className="font-display text-xs tracking-[.14em] text-silver">REPLAY ENDED</div>
+          <div className="font-sans font-semibold text-xs tracking-[.03em] text-silver">REPLAY ENDED</div>
           <div className="font-mono text-[11px] text-silver-muted">
             {source.faces_seen} faces seen · alerts stay in the alert list
           </div>
@@ -58,16 +57,14 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
             <TileButton onClick={onStop}>✕ REMOVE</TileButton>
           </div>
         </div>
-      ) : online ? (
-        <div className="pointer-events-none absolute inset-x-0 h-0.5 animate-scan bg-gradient-to-r from-transparent via-signal/70 to-transparent shadow-[0_0_12px_rgba(250,10,26,.6)]" />
-      ) : (
+      ) : online ? null : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-void/80 px-4 text-center">
           <div className={cn('text-[26px]', connecting ? 'animate-blink text-silver-muted' : 'text-signal')}>
             {connecting ? '◌' : '⊘'}
           </div>
           <div
             className={cn(
-              'font-display text-xs tracking-[.14em]',
+              'font-sans font-semibold text-xs tracking-[.03em]',
               connecting ? 'text-silver-muted' : 'text-signal',
             )}
           >
@@ -119,7 +116,6 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
           ◎ LIVE WATCH
         </div>
       )}
-      <CornerBrackets />
     </div>
   )
 }
