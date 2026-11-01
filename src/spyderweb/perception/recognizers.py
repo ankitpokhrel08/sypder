@@ -88,10 +88,14 @@ class AdaFaceRecognizer:
         self.backend = self._session.get_providers()[0]
 
     def embed(self, crops: list[np.ndarray]) -> np.ndarray:
-        batch = np.stack(crops).astype(np.float32) / 255.0
-        batch = ((batch - 0.5) / 0.5).transpose(0, 3, 1, 2)  # NHWC BGR -> NCHW BGR
-        features = self._session.run(None, {self._input: batch})[0]
-        return _normalise(features)
+        # The exported model takes one face at a time (static shape, fast on CoreML).
+        features = [self._session.run(None, {self._input: self._prepare(c)})[0][0] for c in crops]
+        return _normalise(np.stack(features))
+
+    @staticmethod
+    def _prepare(crop: np.ndarray) -> np.ndarray:
+        x = crop.astype(np.float32) / 255.0
+        return ((x - 0.5) / 0.5).transpose(2, 0, 1)[None]  # HWC BGR -> 1CHW BGR
 
 
 def load_recognizer(name: str, path: Path, providers: list[str]) -> Recognizer:
