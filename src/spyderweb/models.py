@@ -62,11 +62,12 @@ RECOGNIZERS: dict[str, ModelFile] = {
         url=SFACE_URL,
     ),
     # AdaFace IR-101 trained on WebFace12M, 512-d. Exported once from the official
-    # PyTorch checkpoint so SPYDER never needs PyTorch at runtime.
+    # PyTorch checkpoint (fixed batch of 1 for CoreML) so SPYDER never needs PyTorch.
     "adaface_ir101": ModelFile(
         folder="adaface",
         name="adaface_ir101_webface12m.onnx",
-        manual="Export it once with scripts/export_adaface_onnx.py (runs on Google Colab).",
+        sha256="e83194cfd105abc195215514ff529b9f39df378ef67ab43e3efe3340e47649a9",
+        manual="Export it once with scripts/export_adaface_onnx.py (see its docstring).",
     ),
 }
 
@@ -119,7 +120,14 @@ def download(models_dir: Path, files: list[ModelFile], log=print) -> None:
     missing = [f for f in files if not f.path(models_dir).exists()]
     for file in files:
         if file not in missing:
-            verify(models_dir, file)
+            try:
+                verify(models_dir, file)
+            except ModelNotFoundError as error:
+                if not file.manual:
+                    raise
+                # A self-exported file can differ byte-for-byte (other PyTorch version).
+                log(f"! {file.folder}/{file.name}: {error} (self-exported; check its accuracy)")
+                continue
             log(f"✓ {file.folder}/{file.name} already present")
 
     for archive_url in sorted({f.archive_url for f in missing if f.archive_url}):
