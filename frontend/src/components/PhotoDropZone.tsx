@@ -57,13 +57,13 @@ export function PhotoDropZone({
         )}
       >
         {icon ?? (
-          <span className="relative h-[46px] w-[46px] rounded-full border border-signal shadow-[0_0_14px_rgba(250,10,26,.4)]">
+          <span className="relative h-[46px] w-[46px] rounded-full border border-signal">
             <span className="absolute -top-2 -bottom-2 left-1/2 w-px bg-signal" />
             <span className="absolute top-1/2 -right-2 -left-2 h-px bg-signal" />
             <span className="absolute inset-4 rounded-full bg-signal" />
           </span>
         )}
-        <span className="font-display text-[13px] tracking-[.14em] text-glow">{title}</span>
+        <span className="font-sans font-semibold text-[13px] tracking-[.03em]">{title}</span>
         <span className="text-xs text-silver-muted">{hint}</span>
       </button>
     </>

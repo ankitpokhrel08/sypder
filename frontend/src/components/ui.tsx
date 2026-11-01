@@ -6,7 +6,7 @@ import { cn } from '../lib/cn'
 
 export function SectionLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn('font-mono text-[11px] tracking-[.16em] text-silver-muted', className)}>
+    <span className={cn('font-mono text-[11px] tracking-[.1em] text-silver-muted', className)}>
       {children}
     </span>
   )
@@ -16,8 +16,8 @@ export function PageHeader({ label, title, action }: { label: string; title: Rea
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1.5">
-        <SectionLabel>// {label}</SectionLabel>
-        <h1 className="font-display text-[22px] tracking-[.08em] text-glow">{title}</h1>
+        <SectionLabel>{label}</SectionLabel>
+        <h1 className="font-display text-xl tracking-[.04em]">{title}</h1>
       </div>
       {action}
     </div>
@@ -33,12 +33,9 @@ export function Panel({ children, className }: { children: ReactNode; className?
 type ButtonVariant = 'primary' | 'outline' | 'signal' | 'quiet'
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary:
-    'cut-tr-10 border-none bg-signal text-lens shadow-signal hover:bg-signal-bright active:bg-signal-deep font-display tracking-[.12em]',
-  outline:
-    'border border-graphite-600 bg-transparent text-silver hover:border-silver font-display tracking-[.12em]',
-  signal:
-    'border border-signal bg-signal/12 text-lens hover:bg-signal/25 font-display tracking-[.14em]',
+  primary: 'cut-tr-8 border-none bg-signal text-lens hover:bg-signal-bright active:bg-signal-deep',
+  outline: 'border border-graphite-600 bg-transparent text-silver hover:border-silver',
+  signal: 'border border-signal bg-signal/12 text-lens hover:bg-signal/25',
   quiet:
     'border border-graphite-600 bg-graphite-800 text-silver hover:border-silver font-mono tracking-[.08em]',
 }
@@ -52,7 +49,7 @@ export function Button({
     <button
       type="button"
       className={cn(
-        'cursor-pointer px-4 text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+        'cursor-pointer px-4 text-xs font-semibold tracking-[.03em] transition-colors disabled:cursor-not-allowed disabled:opacity-40',
         BUTTON_STYLES[variant],
         className,
       )}
@@ -101,7 +98,7 @@ export function Stat({
 export function ProgressBar({ value, className }: { value: number; className?: string }) {
   return (
     <div className={cn('h-1 bg-graphite-700', className)}>
-      <div className="h-full bg-signal shadow-[0_0_8px_#FA0A1A]" style={{ width: `${value}%` }} />
+      <div className="h-full bg-signal" style={{ width: `${value}%` }} />
     </div>
   )
 }
@@ -127,19 +124,6 @@ export function ThresholdBar({
         aria-label={`threshold ${threshold.toFixed(2)}`}
       />
     </div>
-  )
-}
-
-/** Thin L-shaped brackets in each corner of the parent (which must be `relative`). */
-export function CornerBrackets({ color = 'border-silver-muted' }: { color?: string }) {
-  const base = cn('pointer-events-none absolute h-3 w-3', color)
-  return (
-    <>
-      <span className={cn(base, 'top-1 left-1 border-t border-l')} />
-      <span className={cn(base, 'top-1 right-1 border-t border-r')} />
-      <span className={cn(base, 'bottom-1 left-1 border-b border-l')} />
-      <span className={cn(base, 'right-1 bottom-1 border-r border-b')} />
-    </>
   )
 }
 
