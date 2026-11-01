@@ -67,8 +67,6 @@ export function BootScreen() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center gap-7 px-5 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-web" />
-      <div className="pointer-events-none absolute inset-0 z-50 bg-scanlines" />
 
       <BootMark />
 
@@ -102,7 +100,7 @@ export function BootScreen() {
             void signIn()
           }}
         >
-          <SectionLabel>// OPERATOR SIGN-IN</SectionLabel>
+          <SectionLabel>OPERATOR SIGN-IN</SectionLabel>
           <div className="flex gap-2">
             <input
               value={operator}

@@ -18,8 +18,6 @@ const NAV = [
 export function AppShell() {
   return (
     <div className="relative grid h-screen min-h-[760px] grid-cols-[76px_minmax(0,1fr)] grid-rows-[46px_minmax(0,1fr)_28px] overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-web" />
-      <div className="pointer-events-none absolute inset-0 z-50 bg-scanlines" />
 
       <StatusBar />
       <NavRail />
@@ -80,7 +78,7 @@ function NavRail() {
           {({ isActive }) => (
             <>
               <span
-                className={cn('absolute top-3 bottom-3 left-0 w-0.5', isActive && 'bg-signal shadow-[0_0_10px_#FA0A1A]')}
+                className={cn('absolute top-3 bottom-3 left-0 w-0.5', isActive && 'bg-signal')}
               />
               <span className="text-[19px] leading-none">{item.glyph}</span>
               <span className="font-mono text-[9px] tracking-[.12em]">{item.label}</span>
