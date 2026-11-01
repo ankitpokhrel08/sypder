@@ -14,7 +14,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) and Node.js 20+.
 
 ```bash
 make setup                          # Python .venv + deps, frontend deps, git hooks
-uv run spyderweb models download    # face models (~230 MB, checksum-verified)
+uv run spyderweb models download    # ArcFace + SFace + detector (~230 MB, checksum-verified)
 make backend                        # API on http://127.0.0.1:8000  (docs at /docs)
 make frontend                       # UI  on http://localhost:5173  (second terminal)
 ```
@@ -34,7 +34,7 @@ frame → detect (SCRFD) → track → quality gate → align + embed → compar
   recorded: FAISS index per video (cached) → ranked candidate tracks or "no match"
 ```
 
-- **Models:** shared SCRFD detector; recognizers ArcFace R50 (default), SFace, AdaFace IR-101.
+- **Models:** shared SCRFD detector; recognizers ArcFace R50 (default), SFace, AdaFace IR-101. AdaFace is exported once from the official checkpoint with `scripts/export_adaface_onnx.py` (instructions in the script) and placed in `models/adaface/`.
 - **Threshold:** calibrated from strangers' scores at a target false-alarm rate (`spyderweb calibrate`); a provisional value (marked `*` in the UI) is used until then.
 - **Storage:** no raw live video is kept; only alert evidence (best face + one frame) and an append-only activity log. `spyderweb gc` removes expired evidence and old caches.
 

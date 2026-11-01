@@ -49,6 +49,7 @@ One shot person identification from low resolution surveillance video using deep
 | D30 | Appearance description (ADR-003) v1 = dominant clothing colour from body regions estimated from the face box (no download, explainable); refuses below threshold. A learned PAR model can replace it behind `describe()`. |
 | D31 | Live alerts: one alert manager per source survives replay loops and reconnects; cooldowns use the wall clock; alert numbers come from one shared sequence. Replayed recordings loop like a CCTV feed. |
 | D32 | Reusable evaluation code lives in the package (`spyderweb.evaluation`: metrics, degradation, gallery, protocol, TinyFace, super-resolution); `eval/experiments/` only holds the E1–E9 scripts. |
+| D33 | AdaFace is exported with a **fixed batch of 1**: CoreML runs it at ~5 ms per face on the M2 versus ~190 ms for a dynamic-batch export (identical outputs, max difference 1e-6 vs PyTorch). First check on 6 faces shrunk to 24 px: AdaFace kept the same person at 0.74 (ArcFace 0.66, SFace 0.71) with strangers at most 0.18 — to be confirmed by E2. |
 
 ---
 
@@ -60,7 +61,7 @@ One shot person identification from low resolution surveillance video using deep
 | M1 Thin slice (enrol → index → scan) | ✅ built and tested on public sample data · ⏳ real-clip check pending |
 | M2 Live Watch | ✅ built and tested on replayed video · ⏳ Mac camera check pending |
 | M3 Data collection | ⏳ volunteers to record (`data/gallery/` layout in `spyderweb/evaluation/gallery.py`) |
-| M4 Multi-model + degradation | ✅ ArcFace, SFace · ⏳ AdaFace needs the one-time ONNX export |
+| M4 Multi-model + degradation | ✅ ArcFace, SFace, AdaFace (exported and verified 2026-11-01) |
 | M5 Calibration + metrics | ✅ built and unit-tested · ⏳ needs the gallery |
 | M6 API, UI, quick scan, descriptions | ✅ full UI on the real API, verified end to end in a browser |
 | M7 Experiments E1–E9 | ✅ scripts run end to end on a synthetic mini-gallery · ⏳ real runs need M3 |
