@@ -27,7 +27,7 @@ from spyderweb.retrieval.indexing import load_or_index
 from spyderweb.retrieval.search import outcome_summary, search_tracks
 from spyderweb.retrieval.threshold import ThresholdInfo, threshold_for
 from spyderweb.sources.live import open_source
-from spyderweb.sources.video import video_info
+from spyderweb.sources.video import file_fingerprint, video_info
 from spyderweb.storage.db import Database, StoredAlert, Subject
 from spyderweb.types import Frame, SearchResult, Template
 from spyderweb.watch.alerts import AlertEvent, AlertManager, LiveAlert
@@ -95,6 +95,7 @@ class SourceState:
     stats_window_start: float = 0.0
     frames_in_window: int = 0
     alerts: AlertManager | None = None  # survives loops and reconnects (keeps the cooldown)
+    stopped_by_operator: bool = False  # stopped from the UI but kept on the camera wall
 
 
 @dataclass
@@ -306,6 +307,28 @@ class Runtime:
         info = video_info(path)
         return self.db.add_recording(path, name, camera, info.duration_s)
 
+    def delete_recording(self, recording_id: str, operator: str) -> None:
+        """Forget a recording: stop its replays, drop its face indexes, delete our copy.
+
+        Only videos uploaded through the UI (copied into data/recordings) are deleted from
+        disk; a file registered from elsewhere (CLI add-recording) is left untouched.
+        """
+        recording = self.db.get_recording(recording_id)
+        if recording is None:
+            raise KeyError(recording_id)
+        path = Path(recording.path)
+        for source_id, state in list(self.sources.items()):
+            if state.kind == "replay" and Path(state.spec) == path:
+                self.remove_source(source_id)
+        if path.exists():
+            cache_dir = self.settings.paths.resolve(self.settings.paths.index_cache_dir)
+            for index in cache_dir.glob(f"{file_fingerprint(path)}_*"):
+                shutil.rmtree(index, ignore_errors=True)
+            if path.parent.resolve() == (self.data_dir / "recordings").resolve():
+                path.unlink(missing_ok=True)
+        self.db.delete_recording(recording_id)
+        self.db.log(operator, "Delete recording", "—", f"{recording.id} · {recording.name}")
+
     def template_by_id(self, template_id: str) -> tuple[Template, str]:
         if template_id in self.quick_scans:
             return self.quick_scans[template_id].template, "(unsaved photo)"
@@ -437,6 +460,22 @@ class Runtime:
                 state.watch.stop()
             self.bus.publish("source", **self.source_payload(state, status="stopped"))
 
+    def stop_source(self, source_id: str) -> SourceState:
+        """Stop the feed but keep the source: a replay can play again, a camera reconnect."""
+        state = self.sources[source_id]
+        state.stopped_by_operator = True
+        state.stop.set()
+        if state.watch:
+            state.watch.stop()
+        self._set_stopped_status(state)
+        return state
+
+    def _set_stopped_status(self, state: SourceState) -> None:
+        if state.kind == "replay":
+            self._set_status(state, "ended")
+        else:
+            self._set_status(state, "offline", "stopped by operator")
+
     def reconnect_source(self, source_id: str) -> SourceState:
         old = self.sources[source_id]
         self.remove_source(source_id)
@@ -454,7 +493,9 @@ class Runtime:
         self.bus.publish("source", **self.source_payload(state))
 
     def _run_source(self, state: SourceState) -> None:
-        fps = self.settings.live.sample_fps
+        # Frames arrive at the display rate (smooth video); recognition runs at sample_fps.
+        live_cfg = self.settings.live
+        fps = max(live_cfg.display_fps, live_cfg.sample_fps)
         while not state.stop.is_set():
             try:
                 live = open_source(state.spec, fps, realtime=True, source_id=state.id)
@@ -464,6 +505,9 @@ class Runtime:
                     return
                 state.stop.wait(RECONNECT_S)
                 continue
+            if state.stop.is_set():  # stopped while the camera was still opening
+                live.close()
+                break
             if state.alerts is None:
                 state.alerts = AlertManager(
                     self.settings.live.alert_cooldown_s, next_number=self._take_alert_number
@@ -471,7 +515,8 @@ class Runtime:
             watch = LiveWatch(
                 self.engine, self.watchlist, self.db, self.settings,
                 on_alert=self._on_alert, on_frame=lambda f, d, s=state: self._on_frame(s, f, d),
-                alerts=state.alerts,
+                alerts=state.alerts, process_fps=live_cfg.sample_fps,
+                on_display=lambda f, d, s=state: self._show(s, f, d),
             )  # fmt: skip
             state.watch = watch
             self._set_status(state, "online")
@@ -483,9 +528,15 @@ class Runtime:
                 return
             self._set_status(state, "offline", "signal lost")  # cameras and streams reconnect
             state.stop.wait(RECONNECT_S)
+        if state.stopped_by_operator and self.sources.get(state.id) is state:
+            self._set_stopped_status(state)  # the worker may have reported "online" mid-stop
+
+    def _show(self, state: SourceState, frame: Frame, decisions: list[FaceDecision]) -> None:
+        """Update the live tile; between analysed frames the latest boxes are redrawn."""
+        state.latest_jpeg = to_jpeg(annotate(frame.image, decisions))
 
     def _on_frame(self, state: SourceState, frame: Frame, decisions: list[FaceDecision]) -> None:
-        state.latest_jpeg = to_jpeg(annotate(frame.image, decisions))
+        """An analysed frame (drawing happens in `_show`, which sees every frame)."""
         h, w = frame.image.shape[:2]
         state.resolution = f"{w}×{h}"
         state.faces_seen += len(decisions)

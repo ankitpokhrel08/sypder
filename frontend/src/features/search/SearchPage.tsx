@@ -88,7 +88,7 @@ function SearchSetup() {
               key={s.id}
               selected={s.id === templateId}
               onClick={() => actions.search.selectTemplate(s.id)}
-              photo={media.subjectPhoto(s.id)}
+              photo={media.subjectPhoto(s)}
               name={s.name}
               id={s.id}
             />
@@ -108,8 +108,8 @@ function SearchSetup() {
             <label
               key={r.id}
               className={cn(
-                'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 border border-graphite-700 p-2.5',
-                !r.available && 'opacity-40',
+                'grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border border-graphite-700 p-2.5',
+                !r.available && 'text-silver-muted',
               )}
             >
               <input
@@ -128,6 +128,20 @@ function SearchSetup() {
                 </span>
               </span>
               <span className="font-mono text-[11px] text-silver-muted">{formatDuration(r.duration_s)}</span>
+              <button
+                type="button"
+                title="Delete recording"
+                aria-label={`Delete ${r.name}`}
+                onClick={(e) => {
+                  e.preventDefault() // do not toggle the row's checkbox
+                  if (window.confirm(`Delete ${r.id} · ${r.name}? Its index and uploaded file are removed.`)) {
+                    void actions.deleteRecording(r.id)
+                  }
+                }}
+                className="flex h-6 w-6 cursor-pointer items-center justify-center border border-graphite-600 font-mono text-[11px] text-silver-muted hover:border-signal hover:text-signal"
+              >
+                ✕
+              </button>
             </label>
           ))}
         </div>

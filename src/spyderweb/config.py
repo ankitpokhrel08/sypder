@@ -70,7 +70,8 @@ class ScanConfig(_Section):
 
 
 class LiveConfig(_Section):
-    sample_fps: float = Field(5, gt=0)
+    sample_fps: float = Field(5, gt=0)  # frames per second run through face recognition
+    display_fps: float = Field(25, gt=0)  # frames per second shown on the camera wall
     alert_cooldown_s: float = Field(60, ge=0)
 
 

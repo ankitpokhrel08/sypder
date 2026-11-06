@@ -255,6 +255,9 @@ class Database:
         rows = self._read("SELECT * FROM recordings WHERE id = ?", (recording_id,))
         return Recording(**dict(rows[0])) if rows else None
 
+    def delete_recording(self, recording_id: str) -> None:
+        self._write("DELETE FROM recordings WHERE id = ?", (recording_id,))
+
     def list_recordings(self) -> list[Recording]:
         return [
             Recording(**dict(r)) for r in self._read("SELECT * FROM recordings ORDER BY id DESC")

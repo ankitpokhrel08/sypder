@@ -48,7 +48,7 @@ export function SubjectProfile() {
         <aside className="flex flex-col gap-3.5 border border-graphite-700 bg-graphite-900/80 p-4">
           <SectionLabel>SUBJECT PROFILE</SectionLabel>
           <div className="relative aspect-[4/5] overflow-hidden border border-graphite-600 bg-hatch">
-            <Photo src={media.subjectPhoto(detail.id)} alt={detail.name} shape="portrait" />
+            <Photo src={media.subjectPhoto(detail)} alt={detail.name} shape="portrait" />
             <span className="absolute bottom-2 left-2 bg-void/80 px-[7px] py-0.5 font-mono text-[10px] text-silver-muted">
               REFERENCE PHOTO · QUALITY {formatPercent(detail.quality)}
             </span>

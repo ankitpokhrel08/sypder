@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
@@ -21,7 +21,7 @@ from spyderweb.api.runtime import QuickScan, Runtime
 from spyderweb.enrolment.template import NoFaceError
 
 router = APIRouter(tags=["live"])
-STREAM_INTERVAL_S = 0.2
+STREAM_INTERVAL_S = 0.04  # up to 25 fps to the browser (only new frames are sent)
 BOUNDARY = "frame"
 
 
@@ -77,6 +77,18 @@ def remove_source(
     rt.db.log(op, "Remove source", "—", source_id)
 
 
+@router.post("/sources/{source_id}/stop")
+def stop_source(
+    source_id: str, rt: Runtime = Depends(runtime), op: str = Depends(operator)
+) -> dict:
+    """Stop the feed but keep the tile: replays offer "play again", cameras "reconnect"."""
+    if source_id not in rt.sources:
+        raise not_found("Source")
+    state = rt.stop_source(source_id)
+    rt.db.log(op, "Stop source", "—", f"{state.id} · {state.name}")
+    return rt.source_payload(state)
+
+
 @router.post("/sources/{source_id}/reconnect")
 def reconnect(source_id: str, rt: Runtime = Depends(runtime)) -> dict:
     if source_id not in rt.sources:
@@ -93,15 +105,28 @@ def snapshot(source_id: str, rt: Runtime = Depends(runtime)) -> Response:
 
 
 @router.get("/sources/{source_id}/stream")
-async def stream(source_id: str, rt: Runtime = Depends(runtime)) -> StreamingResponse:
-    """MJPEG stream of the annotated live view (works directly in an <img> tag)."""
+async def stream(
+    source_id: str, request: Request, rt: Runtime = Depends(runtime)
+) -> StreamingResponse:
+    """MJPEG stream of the annotated live view (works directly in an <img> tag).
+
+    Ends when the viewer leaves or the source stops, so idle streams never pile up and
+    use up the browser's few connections to the server.
+    """
     if source_id not in rt.sources:
         raise not_found("Source")
 
+    def latest_frame() -> bytes | None:
+        """The newest JPEG while the source plays; None once it stops or is removed."""
+        state = rt.sources.get(source_id)
+        return state.latest_jpeg if state and state.status in ("connecting", "online") else None
+
     async def frames():
         last = b""
-        while source_id in rt.sources and not rt.closing.is_set():
-            jpeg = rt.sources[source_id].latest_jpeg
+        while not rt.closing.is_set() and not await request.is_disconnected():
+            jpeg = latest_frame()
+            if jpeg is None:
+                return
             if jpeg and jpeg is not last:
                 last = jpeg
                 yield (

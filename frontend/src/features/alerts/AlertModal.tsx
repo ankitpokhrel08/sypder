@@ -9,7 +9,7 @@ import { cn } from '../../lib/cn'
 import { formatPercent, formatTimestamp } from '../../lib/format'
 import { falseAlarmLabel, modelLabel } from '../../lib/matching'
 import { useStore } from '../../state/context'
-import { isPending, openAlert, subjectById } from '../../state/selectors'
+import { alsoDetected, isPending, openAlert, subjectById } from '../../state/selectors'
 import { HoldToConfirm } from './HoldToConfirm'
 import { SimilarityGauge } from './SimilarityGauge'
 
@@ -67,7 +67,7 @@ function AlertPanel({ alert }: { alert: Alert }) {
   const version = alert.updated_at // bust the image cache when a clearer face arrives
   const quickScan = alert.subject_id.startsWith('QS-')
   const referencePhoto = subject
-    ? media.subjectPhoto(subject.id)
+    ? media.subjectPhoto(subject)
     : quickScan
       ? media.quickScanPhoto(alert.subject_id)
       : null
@@ -111,6 +111,8 @@ function AlertPanel({ alert }: { alert: Alert }) {
             </button>
           </span>
         </div>
+
+        <AlsoDetected />
 
         <div className="flex flex-1 flex-col gap-4 overflow-auto p-[18px]">
           <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_230px] items-stretch gap-3.5">
@@ -263,6 +265,55 @@ function AlertPanel({ alert }: { alert: Alert }) {
         </div>
       </div>
     </>
+  )
+}
+
+const STACK_VISIBLE = 3
+
+/** Other subjects detected while this popup is open, stacked so none is hidden. */
+function AlsoDetected() {
+  const { state, actions } = useStore()
+  const others = alsoDetected(state)
+  if (others.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-candidate/50 bg-candidate/5 px-[18px] py-2.5">
+      <BoxLabel>ALSO DETECTED · {others.length}</BoxLabel>
+      {others.slice(0, STACK_VISIBLE).map((a) => {
+        const subject = subjectById(state, a.subject_id)
+        const photo = subject
+          ? media.subjectPhoto(subject)
+          : a.subject_id.startsWith('QS-')
+            ? media.quickScanPhoto(a.subject_id)
+            : null
+        return (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => actions.openAlert(a.id)}
+            className="grid cursor-pointer grid-cols-[40px_minmax(0,1fr)_auto_auto] items-center gap-3 border border-candidate/60 bg-[#0C0D12] px-2.5 py-1.5 text-left hover:border-candidate"
+          >
+            <span className="relative h-10 w-10 overflow-hidden bg-hatch">
+              <Photo src={photo} alt={a.subject_name} shape="thumb" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-[13px] font-semibold">
+                {a.subject_id} · {a.subject_name}
+              </span>
+              <span className="truncate font-mono text-[10px] text-silver-muted">
+                {a.id} · {a.camera_name} · {a.raised_at.slice(11)}
+              </span>
+            </span>
+            <span className="font-mono text-base text-candidate">{a.similarity.toFixed(2)}</span>
+            <span className="font-mono text-[10px] tracking-[.1em] text-silver-muted">VIEW →</span>
+          </button>
+        )
+      })}
+      {others.length > STACK_VISIBLE && (
+        <span className="font-mono text-[10px] text-silver-muted">
+          +{others.length - STACK_VISIBLE} more in Unchecked alerts
+        </span>
+      )}
+    </div>
   )
 }
 

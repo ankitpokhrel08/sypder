@@ -116,6 +116,8 @@ def test_operator_journey_enrol_scan_live_alert_decide(client, tmp_path):
 
     subject = upload(client, "/api/subjects", "photo", reference, "image/jpeg", name="Sample A")
     assert subject["id"] == "SUB-0001" and subject["armed"]
+    photo = client.get("/api/subjects/SUB-0001/photo")
+    assert photo.status_code == 200 and photo.headers["cache-control"] == "no-cache"
 
     recording = upload(client, "/api/recordings", "video", clip, "video/mp4", camera="CAM-01")
     scan = post(client, "/api/scans", template_id="SUB-0001", recording_ids=[recording["id"]])
@@ -140,6 +142,12 @@ def test_operator_journey_enrol_scan_live_alert_decide(client, tmp_path):
     wait_for(lambda: client.get("/api/sources").json()[0]["status"] == "ended", timeout=30)
     assert len(client.get("/api/alerts").json()) == 1
 
+    # Stopping a replay mid-play keeps it on the wall, ready to play again.
+    post(client, f"/api/sources/{source['id']}/reconnect")
+    assert post(client, f"/api/sources/{source['id']}/stop")["status"] == "ended"
+    assert [s["id"] for s in client.get("/api/sources").json()] == [source["id"]]
+    assert client.get("/api/sources").json()[0]["status"] == "ended"
+
     decided = post(client, f"/api/alerts/{alert['id']}/decision", status="confirmed", note="seen")
     assert decided["status"] == "confirmed"
     again = client.post(
@@ -148,8 +156,15 @@ def test_operator_journey_enrol_scan_live_alert_decide(client, tmp_path):
     assert again.status_code == 409
     client.delete(f"/api/sources/{source['id']}", headers=OPERATOR)
 
+    # Deleting an uploaded recording removes the copy, its face index and its row.
+    uploaded = list((tmp_path / "data" / "recordings").iterdir())
+    assert len(uploaded) == 1 and any((tmp_path / "cache").iterdir())
+    gone = client.delete(f"/api/recordings/{recording['id']}", headers=OPERATOR)
+    assert gone.status_code == 204 and client.get("/api/recordings").json() == []
+    assert not uploaded[0].exists() and not any((tmp_path / "cache").iterdir())
+
     actions = [e["action"] for e in client.get("/api/audit").json()]
-    for expected in ("Add subject", "Search", "Alert", "Confirm"):
+    for expected in ("Add subject", "Search", "Alert", "Confirm", "Delete recording"):
         assert expected in actions
 
 

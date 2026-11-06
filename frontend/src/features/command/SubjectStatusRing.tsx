@@ -15,7 +15,7 @@ export function SubjectStatusRing({ subject, size = 'h-12 w-12' }: { subject: Su
       )}
     >
       <span className="relative block h-full w-full overflow-hidden rounded-full bg-graphite-800">
-        <Photo src={media.subjectPhoto(subject.id)} alt={subject.name} shape="avatar" grayscale />
+        <Photo src={media.subjectPhoto(subject)} alt={subject.name} shape="avatar" grayscale />
       </span>
     </span>
   )

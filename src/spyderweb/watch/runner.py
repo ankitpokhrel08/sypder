@@ -64,8 +64,17 @@ class LiveWatch:
         on_frame: OnFrame | None = None,
         alerts: AlertManager | None = None,
         clock: Callable[[], float] = time.monotonic,
+        process_fps: float | None = None,
+        on_display: OnFrame | None = None,
     ):
-        """Pass `alerts` to keep one alert history (and cooldown) across restarts of a source."""
+        """Pass `alerts` to keep one alert history (and cooldown) across restarts of a source.
+
+        With `process_fps` and `on_display`, display and recognition are decoupled: every
+        frame goes to `on_display` at the source's rate (smooth video) with the latest
+        decisions, while a background thread analyses the newest due frame at `process_fps`.
+        If analysis is slower than that, frames are skipped for analysis only, never for
+        display.
+        """
         self.engine = engine
         self.watchlist = watchlist
         self.db = db
@@ -76,25 +85,75 @@ class LiveWatch:
         self.clock = clock  # wall clock for cooldowns: replays loop and cameras reconnect
         self.on_alert = on_alert
         self.on_frame = on_frame
+        self.on_display = on_display
+        self.process_interval_s = 1.0 / process_fps if process_fps else 0.0
         self.stats = WatchStats()
         self._stop = threading.Event()
+        self._last_processed_s: float | None = None
+        self._last_decisions: list[FaceDecision] = []
 
     def stop(self) -> None:
         self._stop.set()
 
     def run(self, source: LiveSource, max_frames: int | None = None) -> WatchStats:
+        if self.on_display and self.process_interval_s:
+            return self._run_smooth(source)
         try:
             for frame in source.frames():
                 if self._stop.is_set():
                     break
-                self.process(frame)
+                if self._due(frame):
+                    self.process(frame)
                 if max_frames is not None and self.stats.frames >= max_frames:
                     break
         finally:
             source.close()
         return self.stats
 
+    def _run_smooth(self, source: LiveSource) -> WatchStats:
+        """Show every frame; analyse the newest due frame in a background thread."""
+        ready = threading.Condition()
+        pending: list[Frame] = []  # at most one: the newest frame waiting for analysis
+        finished = False
+
+        def analyse() -> None:
+            while True:
+                with ready:
+                    ready.wait_for(lambda: pending or finished)
+                    if not pending:
+                        return
+                    frame = pending.pop()
+                self.process(frame)
+
+        worker = threading.Thread(target=analyse, daemon=True)
+        worker.start()
+        try:
+            for frame in source.frames():
+                if self._stop.is_set():
+                    break
+                if self._due(frame):
+                    self._last_processed_s = frame.timestamp_s
+                    with ready:
+                        pending[:] = [frame]  # replaces a frame the analyser has not reached
+                        ready.notify()
+                self.on_display(frame, self._last_decisions)
+        finally:
+            with ready:
+                finished = True
+                pending.clear()
+                ready.notify()
+            worker.join(timeout=5)
+            source.close()
+        return self.stats
+
+    def _due(self, frame: Frame) -> bool:
+        """Whether this frame should be analysed at `process_fps` (always, if unset)."""
+        last = self._last_processed_s
+        # Small tolerance so frame-time jitter does not skip a whole interval.
+        return last is None or frame.timestamp_s - last >= self.process_interval_s * 0.95
+
     def process(self, frame: Frame) -> list[FaceDecision]:
+        self._last_processed_s = frame.timestamp_s
         faces = self.engine.analyze(frame.image)
         track_ids = self.tracker.update([f.bbox for f in faces], frame.timestamp_s)
         self.stats.frames += 1
@@ -122,6 +181,7 @@ class LiveWatch:
             )
             self._record(event, alert, frame, face)
 
+        self._last_decisions = decisions
         if self.on_frame:
             self.on_frame(frame, decisions)
         return decisions

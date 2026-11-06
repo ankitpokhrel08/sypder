@@ -26,7 +26,7 @@ function matchesQuery(subject: Subject, query: string): boolean {
 }
 
 export function WatchlistPage() {
-  const { state } = useStore()
+  const { state, actions } = useStore()
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('All')
@@ -64,7 +64,16 @@ export function WatchlistPage() {
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-3.5">
         {subjects.map((subject) => (
-          <SubjectCard key={subject.id} subject={subject} onOpen={() => navigate(`/watchlist/${subject.id}`)} />
+          <SubjectCard
+            key={subject.id}
+            subject={subject}
+            onOpen={() => navigate(`/watchlist/${subject.id}`)}
+            onRemove={() => {
+              if (window.confirm(`Remove ${subject.id} · ${subject.name} and their reference photo?`)) {
+                void actions.deleteSubject(subject.id)
+              }
+            }}
+          />
         ))}
       </div>
 
@@ -79,45 +88,56 @@ export function WatchlistPage() {
   )
 }
 
-function SubjectCard({ subject, onOpen }: { subject: Subject; onOpen: () => void }) {
+function SubjectCard({ subject, onOpen, onRemove }: { subject: Subject; onOpen: () => void; onRemove: () => void }) {
   const status = statusStyle(subject.status)
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex cursor-pointer cut-tr-12 flex-col border border-graphite-700 bg-graphite-900/80 text-left hover:border-silver-muted hover:bg-graphite-800"
-    >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-hatch">
-        <Photo src={media.subjectPhoto(subject.id)} alt={subject.name} shape="card" grayscale />
-        <span
-          className={cn(
-            'absolute top-2 left-2 border bg-void/80 px-[7px] py-0.5 font-mono text-[10px] tracking-[.08em]',
-            status.border,
-            status.text,
-          )}
-        >
-          {status.long}
-        </span>
-      </div>
-      <div className="flex flex-col gap-2 px-3.5 pt-3 pb-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-semibold">{subject.name}</span>
-          <span className="font-mono text-[10px] text-silver-muted">{subject.id}</span>
-        </div>
-        <div className="flex flex-wrap gap-[5px]">
-          {subject.tags.map((t) => (
-            <Tag key={t}>{t}</Tag>
-          ))}
-        </div>
-        <div className="flex justify-between border-t border-graphite-700 pt-2 font-mono text-[10px] text-silver-muted">
-          <span>
-            LAST SEEN <b className="font-medium text-silver">{formatTimestamp(subject.last_seen)}</b>
-          </span>
-          <span>
-            ALERTS <b className="font-medium text-silver">{subject.alert_count}</b>
+    <div className="group relative">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full cursor-pointer cut-tr-12 flex-col border border-graphite-700 bg-graphite-900/80 text-left hover:border-silver-muted hover:bg-graphite-800"
+      >
+        <div className="relative aspect-[4/3] w-full overflow-hidden bg-hatch">
+          <Photo src={media.subjectPhoto(subject)} alt={subject.name} shape="card" grayscale />
+          <span
+            className={cn(
+              'absolute top-2 left-2 border bg-void/80 px-[7px] py-0.5 font-mono text-[10px] tracking-[.08em]',
+              status.border,
+              status.text,
+            )}
+          >
+            {status.long}
           </span>
         </div>
-      </div>
-    </button>
+        <div className="flex flex-col gap-2 px-3.5 pt-3 pb-3.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-semibold">{subject.name}</span>
+            <span className="font-mono text-[10px] text-silver-muted">{subject.id}</span>
+          </div>
+          <div className="flex flex-wrap gap-[5px]">
+            {subject.tags.map((t) => (
+              <Tag key={t}>{t}</Tag>
+            ))}
+          </div>
+          <div className="flex justify-between border-t border-graphite-700 pt-2 font-mono text-[10px] text-silver-muted">
+            <span>
+              LAST SEEN <b className="font-medium text-silver">{formatTimestamp(subject.last_seen)}</b>
+            </span>
+            <span>
+              ALERTS <b className="font-medium text-silver">{subject.alert_count}</b>
+            </span>
+          </div>
+        </div>
+      </button>
+      <button
+        type="button"
+        onClick={onRemove}
+        title="Remove from watchlist"
+        aria-label={`Remove ${subject.name} from the watchlist`}
+        className="absolute top-2 right-2 flex h-[26px] w-[26px] cursor-pointer items-center justify-center border border-graphite-600 bg-void/80 font-mono text-xs text-silver-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:border-signal hover:text-signal"
+      >
+        ✕
+      </button>
+    </div>
   )
 }

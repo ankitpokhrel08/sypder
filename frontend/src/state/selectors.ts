@@ -15,6 +15,13 @@ export function openAlert(state: AppState): Alert | undefined {
   return state.alerts.find((a) => a.id === state.openAlertId)
 }
 
+/** New, still-unverified alerts from this session other than the one in the popup. */
+export function alsoDetected(state: AppState): Alert[] {
+  return state.raisedThisSession
+    .map((id) => state.alerts.find((a) => a.id === id))
+    .filter((a): a is Alert => a !== undefined && a.status === 'unverified' && a.id !== state.openAlertId)
+}
+
 export function subjectById(state: AppState, id: string) {
   return state.subjects.find((s) => s.id === id)
 }

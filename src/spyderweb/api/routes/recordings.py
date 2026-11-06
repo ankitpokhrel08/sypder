@@ -50,6 +50,16 @@ def upload_recording(
     return recording_payload(recording)
 
 
+@router.delete("/recordings/{recording_id}", status_code=204)
+def delete_recording(
+    recording_id: str, rt: Runtime = Depends(runtime), op: str = Depends(operator)
+) -> None:
+    """Forget a recording (stops its replays; deletes the file only if it was uploaded)."""
+    if rt.db.get_recording(recording_id) is None:
+        raise not_found("Recording")
+    rt.delete_recording(recording_id, op)
+
+
 class ScanRequest(BaseModel):
     template_id: str = Field(description="Subject ID (SUB-…) or quick-scan ID (QS-…)")
     recording_ids: list[str] = Field(min_length=1)

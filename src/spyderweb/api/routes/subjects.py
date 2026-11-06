@@ -59,7 +59,9 @@ def subject_photo(subject_id: str, rt: Runtime = Depends(runtime)) -> FileRespon
     subject = rt.db.get_subject(subject_id)
     if subject is None or not subject.photos:
         raise not_found("Photo")
-    return FileResponse(subject.photos[0])
+    # Subject IDs are reused after a delete, so the browser must revalidate (ETag) every time
+    # or it shows the previous person's cached photo.
+    return FileResponse(subject.photos[0], headers={"Cache-Control": "no-cache"})
 
 
 @router.post("/subjects", status_code=201)

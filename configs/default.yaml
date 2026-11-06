@@ -36,7 +36,8 @@ scan:
   track_max_gap_s: 1.0 # a track ends after this long without a matching face
 
 live:
-  sample_fps: 5
+  sample_fps: 5 # frames per second run through face recognition
+  display_fps: 25 # frames per second shown on the camera wall (in-between frames reuse the last boxes)
   alert_cooldown_s: 60
 
 storage:

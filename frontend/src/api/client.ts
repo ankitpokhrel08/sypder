@@ -93,6 +93,7 @@ export const api = {
   recordings: () => request<Recording[]>('GET', '/recordings'),
   uploadRecording: (video: File, name: string, camera: string) =>
     request<Recording>('POST', '/recordings', form({ video, name, camera })),
+  deleteRecording: (id: string) => request<void>('DELETE', `/recordings/${id}`),
   startScan: (templateId: string, recordingIds: string[]) =>
     request<Scan>('POST', '/scans', { template_id: templateId, recording_ids: recordingIds }),
   scan: (id: string) => request<Scan>('GET', `/scans/${id}`),
@@ -101,6 +102,7 @@ export const api = {
   sources: () => request<Source[]>('GET', '/sources'),
   addSource: (kind: SourceKind, target: string, name = '') =>
     request<Source>('POST', '/sources', { kind, target, name }),
+  stopSource: (id: string) => request<Source>('POST', `/sources/${id}/stop`),
   removeSource: (id: string) => request<void>('DELETE', `/sources/${id}`),
   reconnectSource: (id: string) => request<Source>('POST', `/sources/${id}/reconnect`),
 
@@ -118,7 +120,10 @@ export const api = {
 
 /** URLs for images and streams (used directly in <img src>). */
 export const media = {
-  subjectPhoto: (id: string) => `/api/subjects/${id}/photo`,
+  // Versioned by enrolment time: subject IDs are reused after a delete, and a plain URL
+  // would keep showing the previous person's cached photo.
+  subjectPhoto: (subject: { id: string; added_at: string }) =>
+    `/api/subjects/${subject.id}/photo?v=${encodeURIComponent(subject.added_at)}`,
   quickScanPhoto: (id: string) => `/api/quickscans/${id}/photo`,
   alertFace: (id: string, version = '') => `/api/alerts/${id}/face.jpg?v=${version}`,
   alertFrame: (id: string, version = '') => `/api/alerts/${id}/frame.jpg?v=${version}`,

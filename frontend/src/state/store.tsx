@@ -110,6 +110,15 @@ function useActions(dispatch: Dispatch<Action>, getState: () => AppState) {
         toast(`${recording.id} · ${recording.name} added`)
         return recording
       },
+      deleteRecording: async (id: string) => {
+        await attempt(() => api.deleteRecording(id))
+        const { search, quickScan } = getState()
+        dispatch({ type: 'search', changes: { recordings: search.recordings.filter((r) => r !== id) } })
+        dispatch({ type: 'quickScan', changes: { recordings: quickScan.recordings.filter((r) => r !== id) } })
+        await refresh.recordings()
+        dispatch({ type: 'sources', sources: await api.sources() }) // its replays were stopped
+        toast(`${id} deleted`)
+      },
 
       openAlert: (alertId: string) => dispatch({ type: 'openAlert', alertId }),
       closeAlert: () => dispatch({ type: 'closeAlert' }),
@@ -123,6 +132,10 @@ function useActions(dispatch: Dispatch<Action>, getState: () => AppState) {
       sources: {
         add: async (kind: SourceKind, target: string, name = '') => {
           await attempt(() => api.addSource(kind, target, name))
+          dispatch({ type: 'sources', sources: await api.sources() })
+        },
+        stop: async (id: string) => {
+          await attempt(() => api.stopSource(id))
           dispatch({ type: 'sources', sources: await api.sources() })
         },
         remove: async (id: string) => {

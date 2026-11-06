@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { api, media } from '../../api/client'
 import type { CameraDevice } from '../../api/types'
+import { LiveStream } from '../../components/LiveStream'
 import { Button, PageHeader, SectionLabel } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { formatDuration } from '../../lib/format'
@@ -53,7 +54,7 @@ export function CamerasPage() {
                 </div>
                 <div className="relative flex h-[140px] items-center justify-center overflow-hidden border border-graphite-700 bg-hatch font-mono text-[10px] tracking-[.1em] text-silver-muted">
                   {isOnline ? (
-                    <img src={media.stream(source.id)} alt={`${source.name} preview`} className="h-full w-full object-contain" />
+                    <LiveStream src={media.stream(source.id)} alt={`${source.name} preview`} className="h-full w-full object-contain" />
                   ) : source.status === 'ended' ? (
                     'REPLAY ENDED'
                   ) : (
@@ -131,21 +132,35 @@ function ReplayPicker({ onDone }: { onDone: () => void }) {
   return (
     <div className="flex flex-col gap-1.5 border border-graphite-700 bg-void-raised p-3">
       {state.recordings.map((r) => (
-        <button
-          key={r.id}
-          type="button"
-          disabled={!r.available}
-          onClick={async () => {
-            await actions.sources.add('replay', r.id)
-            onDone()
-          }}
-          className="flex cursor-pointer items-center justify-between gap-3 border border-graphite-700 px-3 py-2 text-left text-xs hover:border-signal disabled:opacity-40"
-        >
-          <span className="truncate">
-            {r.id} · {r.name}
-          </span>
-          <span className="font-mono text-[10px] text-silver-muted">{formatDuration(r.duration_s)}</span>
-        </button>
+        <div key={r.id} className="flex gap-1.5">
+          <button
+            type="button"
+            disabled={!r.available}
+            onClick={async () => {
+              await actions.sources.add('replay', r.id)
+              onDone()
+            }}
+            className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-3 border border-graphite-700 px-3 py-2 text-left text-xs hover:border-signal disabled:opacity-40"
+          >
+            <span className="truncate">
+              {r.id} · {r.name}
+            </span>
+            <span className="font-mono text-[10px] text-silver-muted">{formatDuration(r.duration_s)}</span>
+          </button>
+          <button
+            type="button"
+            title="Delete recording"
+            aria-label={`Delete ${r.name}`}
+            onClick={() => {
+              if (window.confirm(`Delete ${r.id} · ${r.name}? Its index and uploaded file are removed.`)) {
+                void actions.deleteRecording(r.id)
+              }
+            }}
+            className="w-9 flex-none cursor-pointer border border-graphite-700 font-mono text-[11px] text-silver-muted hover:border-signal hover:text-signal"
+          >
+            ✕
+          </button>
+        </div>
       ))}
     </div>
   )
@@ -156,7 +171,8 @@ function CameraPicker({ onDone }: { onDone: () => void }) {
   const [devices, setDevices] = useState<CameraDevice[] | null>(null)
 
   useEffect(() => {
-    api.cameras().then(setDevices, () => setDevices([]))
+    // Virtual cameras (OBS, Zoom) re-broadcast other video; only real cameras are offered.
+    api.cameras().then((all) => setDevices(all.filter((d) => !d.virtual)), () => setDevices([]))
   }, [])
 
   if (devices === null) return <p className="p-3 font-mono text-xs text-silver-muted">Looking for cameras…</p>
@@ -177,7 +193,7 @@ function CameraPicker({ onDone }: { onDone: () => void }) {
         >
           <span>{d.name}</span>
           <span className="font-mono text-[10px] text-silver-muted">
-            {d.built_in ? 'LAPTOP CAMERA' : d.virtual ? 'VIRTUAL' : `CAMERA ${d.index}`}
+            {d.built_in ? 'LAPTOP CAMERA' : `CAMERA ${d.index}`}
           </span>
         </button>
       ))}

@@ -1,5 +1,6 @@
 import { media } from '../../api/client'
 import type { Source } from '../../api/types'
+import { LiveStream } from '../../components/LiveStream'
 import { cn } from '../../lib/cn'
 
 interface CameraTileProps {
@@ -8,14 +9,17 @@ interface CameraTileProps {
   highlighted: boolean
   watched: boolean
   onReconnect: () => void
+  /** Stop the feed but keep the tile (replay → play again, camera → reconnect). */
   onStop: () => void
+  onRemove: () => void
 }
 
-export function CameraTile({ source, highlighted, watched, onReconnect, onStop }: CameraTileProps) {
+export function CameraTile({ source, highlighted, watched, onReconnect, onStop, onRemove }: CameraTileProps) {
   const online = source.status === 'online'
   const connecting = source.status === 'connecting'
   const ended = source.status === 'ended'
   const live = source.kind !== 'replay'
+  const playing = online || connecting
   const badge = online
     ? live
       ? 'LIVE'
@@ -39,7 +43,7 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
       )}
     >
       {online && (
-        <img
+        <LiveStream
           src={media.stream(source.id)}
           alt={`${source.name} live view`}
           className="absolute inset-0 h-full w-full object-contain"
@@ -54,7 +58,7 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
           </div>
           <div className="flex gap-2">
             <TileButton onClick={onReconnect}>▶ PLAY AGAIN</TileButton>
-            <TileButton onClick={onStop}>✕ REMOVE</TileButton>
+            <TileButton onClick={onRemove}>✕ REMOVE</TileButton>
           </div>
         </div>
       ) : online ? null : (
@@ -71,7 +75,12 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
             {connecting ? 'CONNECTING' : 'CAMERA OFFLINE'}
           </div>
           {source.error && <div className="font-mono text-[11px] text-silver-muted">{source.error}</div>}
-          {!connecting && <TileButton onClick={onReconnect}>↻ RECONNECT</TileButton>}
+          {!connecting && (
+            <div className="flex gap-2">
+              <TileButton onClick={onReconnect}>↻ RECONNECT</TileButton>
+              <TileButton onClick={onRemove}>✕ REMOVE</TileButton>
+            </div>
+          )}
         </div>
       )}
 
@@ -97,9 +106,9 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop }
         </span>
         <button
           type="button"
-          onClick={onStop}
-          title="Stop this camera"
-          aria-label={`Stop ${source.name}`}
+          onClick={playing ? onStop : onRemove}
+          title={playing ? 'Stop this feed' : 'Remove this camera'}
+          aria-label={`${playing ? 'Stop' : 'Remove'} ${source.name}`}
           className="ml-1 flex h-[22px] w-[22px] flex-none cursor-pointer items-center justify-center border border-graphite-600 bg-void/70 font-mono text-[11px] text-silver-muted hover:border-signal hover:text-signal"
         >
           ✕

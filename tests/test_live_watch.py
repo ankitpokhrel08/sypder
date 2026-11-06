@@ -1,5 +1,6 @@
 """Live Watch with a fake engine and source: checks the M2 gate rules without models."""
 
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -119,3 +120,53 @@ def test_faces_below_quality_gate_are_never_matched(setup):
     stats = watch.run(FakeSource(1))
 
     assert stats.faces_rejected == 1 and db.list_alerts() == []
+
+
+class RealtimeSource(FakeSource):
+    """Delivers frames at their real rate, like a camera or a replay."""
+
+    def frames(self) -> Iterator[Frame]:
+        for frame in super().frames():
+            time.sleep(1 / self.fps)
+            yield frame
+
+
+class SlowEngine(FakeEngine):
+    def analyze(self, image):
+        time.sleep(0.3)  # slower than one 5 fps interval
+        return super().analyze(image)
+
+
+def test_smooth_display_shows_every_frame_and_analyses_at_process_fps(setup):
+    settings, db, watchlist = setup
+    script = {i: [face(STRANGER, 20)] for i in range(25)}
+    analysed: list[int] = []
+    shown: list[tuple[int, int]] = []  # (frame index, boxes drawn)
+    watch = LiveWatch(
+        FakeEngine(script), watchlist, db, settings,
+        on_frame=lambda f, d: analysed.append(f.index),
+        on_display=lambda f, d: shown.append((f.index, len(d))),
+        process_fps=5,
+    )  # fmt: skip
+    stats = watch.run(RealtimeSource(25, fps=25))
+
+    assert [i for i, _ in shown] == list(range(25))  # nothing skipped on screen
+    assert analysed == [0, 5, 10, 15, 20] and stats.frames == 5
+    assert all(boxes == 1 for _, boxes in shown[2:])  # latest boxes reused between analyses
+
+
+def test_slow_analysis_skips_frames_but_never_delays_display(setup):
+    settings, db, watchlist = setup
+    analysed: list[int] = []
+    shown: list[int] = []
+    watch = LiveWatch(
+        SlowEngine({}), watchlist, db, settings,
+        on_frame=lambda f, d: analysed.append(f.index),
+        on_display=lambda f, d: shown.append(f.index),
+        process_fps=5,
+    )  # fmt: skip
+    started = time.monotonic()
+    watch.run(RealtimeSource(25, fps=25))
+
+    assert shown == list(range(25)) and time.monotonic() - started < 2.0
+    assert 1 <= len(analysed) <= 4 and analysed == sorted(analysed)  # skipped, newest first

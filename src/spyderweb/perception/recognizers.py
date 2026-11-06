@@ -61,7 +61,9 @@ class ArcFaceRecognizer:
         self.backend = self._model.session.get_providers()[0]
 
     def embed(self, crops: list[np.ndarray]) -> np.ndarray:
-        return _normalise(self._model.get_feat(crops))
+        # One face per call: CoreML recompiles the model whenever the batch size changes
+        # (~1.6 s per change on an M2), so mixed 1/2/3-face frames would stall live video.
+        return _normalise(np.concatenate([self._model.get_feat([c]) for c in crops]))
 
 
 class SFaceRecognizer:

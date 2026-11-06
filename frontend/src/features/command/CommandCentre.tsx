@@ -66,7 +66,8 @@ function CameraWall() {
               highlighted={openAlert?.source_id === source.id}
               watched={watching}
               onReconnect={() => void actions.sources.reconnect(source.id)}
-              onStop={() => void actions.sources.remove(source.id)}
+              onStop={() => void actions.sources.stop(source.id)}
+              onRemove={() => void actions.sources.remove(source.id)}
             />
           ))}
         </div>

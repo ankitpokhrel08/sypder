@@ -55,6 +55,8 @@ export interface AppState {
   quickScan: QuickScanState
   search: SearchState
   openAlertId: string | null
+  /** Alerts raised while this app is open, newest first (the popup's "also detected" stack). */
+  raisedThisSession: string[]
   toast: { id: number; message: string } | null
   clock: string
 }
@@ -115,6 +117,7 @@ export function createInitialState(operator: string | null, clock: string): AppS
     quickScan: IDLE_QUICK_SCAN,
     search: { templateId: null, recordings: [], scanId: null },
     openAlertId: null,
+    raisedThisSession: [],
     toast: null,
     clock,
   }
@@ -186,8 +189,15 @@ function onServer(state: AppState, event: ServerEvent): AppState {
     case 'alert': {
       const alerts = upsert(state.alerts, event.alert)
       // The hero moment: a new candidate pops up unless the operator is already reviewing one.
-      const raised = event.event === 'raised' && !state.openAlertId
-      return { ...state, alerts, openAlertId: raised ? event.alert.id : state.openAlertId }
+      // Alerts raised while it is open stack up inside it, so no detection is hidden.
+      if (event.event !== 'raised') return { ...state, alerts }
+      const id = event.alert.id
+      return {
+        ...state,
+        alerts,
+        openAlertId: state.openAlertId ?? id,
+        raisedThisSession: [id, ...state.raisedThisSession.filter((a) => a !== id)],
+      }
     }
   }
 }
