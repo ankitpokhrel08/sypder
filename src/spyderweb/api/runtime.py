@@ -12,9 +12,12 @@ import shutil
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
+
+import cv2
 
 from spyderweb.api.annotate import annotate, to_jpeg
 from spyderweb.api.events import EventBus
@@ -26,7 +29,7 @@ from spyderweb.perception.engine import FaceEngine, load_image
 from spyderweb.retrieval.indexing import load_or_index
 from spyderweb.retrieval.search import outcome_summary, search_tracks
 from spyderweb.retrieval.threshold import ThresholdInfo, threshold_for
-from spyderweb.sources.live import open_source
+from spyderweb.sources.live import LiveSource, open_source
 from spyderweb.sources.video import file_fingerprint, video_info
 from spyderweb.storage.db import Database, StoredAlert, Subject
 from spyderweb.types import Frame, SearchResult, Template
@@ -96,6 +99,33 @@ class SourceState:
     frames_in_window: int = 0
     alerts: AlertManager | None = None  # survives loops and reconnects (keeps the cooldown)
     stopped_by_operator: bool = False  # stopped from the UI but kept on the camera wall
+    mirror: bool = False  # flip left-right (applied before detection, so boxes stay readable)
+    rotate180: bool = False  # upside-down mount (ceiling CCTV)
+
+
+class OrientedSource:
+    """Wraps a live source and flips each frame as the operator set it (changes apply live)."""
+
+    def __init__(self, inner: LiveSource, state: SourceState):
+        self.inner, self.state = inner, state
+        self.source_id = inner.source_id
+
+    def frames(self) -> Iterator[Frame]:
+        for frame in self.inner.frames():
+            code = orientation_code(self.state.mirror, self.state.rotate180)
+            yield frame if code is None else replace(frame, image=cv2.flip(frame.image, code))
+
+    def close(self) -> None:
+        self.inner.close()
+
+
+def orientation_code(mirror: bool, rotate180: bool) -> int | None:
+    """cv2.flip code: 1 = left-right, -1 = rotate 180°, 0 = both (= upside down only)."""
+    if mirror and rotate180:
+        return 0
+    if rotate180:
+        return -1
+    return 1 if mirror else None
 
 
 @dataclass
@@ -480,8 +510,15 @@ class Runtime:
         old = self.sources[source_id]
         self.remove_source(source_id)
         state = SourceState(old.id, old.name, old.kind, old.spec)
+        state.mirror, state.rotate180 = old.mirror, old.rotate180  # keep the operator's flip
         self.sources[old.id] = state
         threading.Thread(target=self._run_source, args=(state,), daemon=True).start()
+        return state
+
+    def orient_source(self, source_id: str, mirror: bool, rotate180: bool) -> SourceState:
+        state = self.sources[source_id]
+        state.mirror, state.rotate180 = mirror, rotate180
+        self.bus.publish("source", **self.source_payload(state))
         return state
 
     def _restart_sources(self) -> None:
@@ -520,7 +557,7 @@ class Runtime:
             )  # fmt: skip
             state.watch = watch
             self._set_status(state, "online")
-            watch.run(live)
+            watch.run(OrientedSource(live, state))
             if state.stop.is_set():
                 break
             if state.kind == "replay":  # a recording plays once; "play again" restarts it
@@ -630,6 +667,8 @@ class Runtime:
             "fps": state.fps,
             "faces_seen": state.faces_seen,
             "started_at": state.started_at,
+            "mirror": state.mirror,
+            "rotate180": state.rotate180,
         }
 
     def shutdown(self) -> None:

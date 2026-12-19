@@ -19,6 +19,7 @@ from spyderweb.api.deps import (
 )
 from spyderweb.api.runtime import QuickScan, Runtime
 from spyderweb.enrolment.template import NoFaceError
+from spyderweb.sources.live import without_login
 
 router = APIRouter(tags=["live"])
 STREAM_INTERVAL_S = 0.04  # up to 25 fps to the browser (only new frames are sent)
@@ -61,7 +62,7 @@ def add_source(
         spec = recording.path
         name = body.name or recording.name
     else:
-        name = body.name or ("Laptop camera" if body.kind == "live" else body.target)
+        name = body.name or ("Laptop camera" if body.kind == "live" else without_login(body.target))
     state = rt.add_source(body.kind, spec, name)
     rt.db.log(op, "Add source", "—", f"{state.id} · {state.name}")
     return rt.source_payload(state)
@@ -87,6 +88,19 @@ def stop_source(
     state = rt.stop_source(source_id)
     rt.db.log(op, "Stop source", "—", f"{state.id} · {state.name}")
     return rt.source_payload(state)
+
+
+class OrientationRequest(BaseModel):
+    mirror: bool = False
+    rotate180: bool = False
+
+
+@router.post("/sources/{source_id}/orientation")
+def orient(source_id: str, body: OrientationRequest, rt: Runtime = Depends(runtime)) -> dict:
+    """Flip a feed left-right and/or rotate it 180° (for mirrored or upside-down cameras)."""
+    if source_id not in rt.sources:
+        raise not_found("Source")
+    return rt.source_payload(rt.orient_source(source_id, body.mirror, body.rotate180))
 
 
 @router.post("/sources/{source_id}/reconnect")

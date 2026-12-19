@@ -83,6 +83,9 @@ export interface Source {
   fps: number
   faces_seen: number
   started_at: string
+  /** Flip left-right / rotate 180° (applied on the server before detection). */
+  mirror: boolean
+  rotate180: boolean
 }
 
 export interface QuickScan {

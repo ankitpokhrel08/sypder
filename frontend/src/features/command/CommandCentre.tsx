@@ -68,6 +68,7 @@ function CameraWall() {
               onReconnect={() => void actions.sources.reconnect(source.id)}
               onStop={() => void actions.sources.stop(source.id)}
               onRemove={() => void actions.sources.remove(source.id)}
+              onOrient={(mirror, rotate180) => void actions.sources.orient(source.id, mirror, rotate180)}
             />
           ))}
         </div>

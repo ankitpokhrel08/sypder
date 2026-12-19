@@ -146,6 +146,10 @@ function useActions(dispatch: Dispatch<Action>, getState: () => AppState) {
           await attempt(() => api.reconnectSource(id))
           toast(`↻ reconnecting ${id}`)
         },
+        orient: async (id: string, mirror: boolean, rotate180: boolean) => {
+          await attempt(() => api.orientSource(id, mirror, rotate180))
+          dispatch({ type: 'sources', sources: await api.sources() })
+        },
       },
 
       quickScan: {

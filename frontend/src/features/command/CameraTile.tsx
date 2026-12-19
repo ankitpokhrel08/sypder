@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { media } from '../../api/client'
 import type { Source } from '../../api/types'
 import { LiveStream } from '../../components/LiveStream'
@@ -12,9 +13,22 @@ interface CameraTileProps {
   /** Stop the feed but keep the tile (replay → play again, camera → reconnect). */
   onStop: () => void
   onRemove: () => void
+  /** Flip left-right / rotate 180° (server-side, so detection sees an upright face). */
+  onOrient: (mirror: boolean, rotate180: boolean) => void
 }
 
-export function CameraTile({ source, highlighted, watched, onReconnect, onStop, onRemove }: CameraTileProps) {
+export function CameraTile({ source, highlighted, watched, onReconnect, onStop, onRemove, onOrient }: CameraTileProps) {
+  const tile = useRef<HTMLDivElement>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === tile.current)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void tile.current?.requestFullscreen()
+  }
   const online = source.status === 'online'
   const connecting = source.status === 'connecting'
   const ended = source.status === 'ended'
@@ -32,9 +46,12 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop, 
 
   return (
     <div
+      ref={tile}
       data-cam={source.id}
+      onDoubleClick={online ? toggleFullscreen : undefined}
       className={cn(
-        'relative aspect-video overflow-hidden border bg-hatch-dark',
+        'group relative aspect-video overflow-hidden border bg-hatch-dark',
+        fullscreen && 'aspect-auto h-screen w-screen border-none bg-void',
         highlighted
           ? 'border-candidate shadow-candidate'
           : online
@@ -116,6 +133,19 @@ export function CameraTile({ source, highlighted, watched, onReconnect, onStop, 
       </div>
 
       {online && (
+        <div className="absolute top-10 right-2 z-[3] flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          <ViewButton active={source.mirror} title="Mirror (flip left-right)" onClick={() => onOrient(!source.mirror, source.rotate180)}>
+            ⇋
+          </ViewButton>
+          <ViewButton active={source.rotate180} title="Rotate 180° (upside-down camera)" onClick={() => onOrient(source.mirror, !source.rotate180)}>
+            ↻
+          </ViewButton>
+          <ViewButton active={fullscreen} title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen (or double-click)'} onClick={toggleFullscreen}>
+            {fullscreen ? '⤡' : '⛶'}
+          </ViewButton>
+        </div>
+      )}
+      {online && (
         <div className="absolute right-2 bottom-2 bg-void/75 px-[7px] py-0.5 font-mono text-[10px] text-silver-muted">
           {source.fps ? `${source.fps} FPS · ` : ''}FACES SEEN <b className="font-medium text-silver">{source.faces_seen}</b>
         </div>
@@ -135,6 +165,25 @@ function TileButton({ onClick, children }: { onClick: () => void; children: stri
       type="button"
       onClick={onClick}
       className="h-[30px] cursor-pointer border border-graphite-600 bg-graphite-900 px-3.5 font-mono text-[11px] tracking-[.1em] hover:border-silver"
+    >
+      {children}
+    </button>
+  )
+}
+
+function ViewButton({ active, title, onClick, children }: { active: boolean; title: string; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      aria-pressed={active}
+      onClick={onClick}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className={cn(
+        'flex h-[26px] w-[26px] cursor-pointer items-center justify-center border bg-void/75 font-mono text-[13px] hover:border-silver',
+        active ? 'border-signal text-lens' : 'border-graphite-600 text-silver-muted',
+      )}
     >
       {children}
     </button>

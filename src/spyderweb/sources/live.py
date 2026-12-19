@@ -6,6 +6,7 @@ out the newest frame and drop older ones, so processing never lags behind.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import Iterator
@@ -16,6 +17,14 @@ import cv2
 
 from spyderweb.sources.video import sample_frames
 from spyderweb.types import Frame
+
+
+def without_login(url: str) -> str:
+    """The stream URL with any username:password removed (safe for logs and the UI)."""
+    scheme, sep, rest = url.partition("://")
+    if not sep or "@" not in rest.split("/", 1)[0]:
+        return url
+    return f"{scheme}://{rest.split('@', 1)[1]}"
 
 
 class LiveSource(Protocol):
@@ -63,11 +72,23 @@ class CaptureSource:
     def __init__(self, target: int | str, sample_fps: float, source_id: str | None = None):
         self.target = target
         self.sample_fps = sample_fps
-        self.source_id = source_id or (f"CAM-{target}" if isinstance(target, int) else str(target))
-        self._capture = cv2.VideoCapture(target)
+        self.source_id = source_id or (
+            f"CAM-{target}" if isinstance(target, int) else without_login(target)
+        )
+        if isinstance(target, str) and target.startswith("rtsp://"):
+            # RTSP over TCP: UDP drops packets on Wi-Fi and smears the picture.
+            os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp")
+            self._capture = cv2.VideoCapture(target, cv2.CAP_FFMPEG)
+        else:
+            self._capture = cv2.VideoCapture(target)
         if not self._capture.isOpened():
+            if isinstance(target, str):
+                raise ValueError(
+                    f"Could not open stream {without_login(target)!r}. Check the address, "
+                    "the camera's username and password, and that it is on the same network."
+                )
             raise ValueError(
-                f"Could not open camera/stream {target!r}. On macOS, allow camera access "
+                f"Could not open camera {target!r}. On macOS, allow camera access "
                 "for your terminal in System Settings → Privacy & Security → Camera."
             )
         self._latest = None

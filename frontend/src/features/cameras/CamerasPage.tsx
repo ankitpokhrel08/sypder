@@ -202,32 +202,107 @@ function CameraPicker({ onDone }: { onDone: () => void }) {
   )
 }
 
+/** RTSP paths per brand; `channel` is the camera number on a DVR/NVR (1 for a single camera). */
+const CCTV_BRANDS: Record<string, { label: string; path: (channel: number, sub: boolean) => string }> = {
+  hikvision: {
+    label: 'Hikvision / HiLook',
+    path: (ch, sub) => `/Streaming/Channels/${ch}0${sub ? 2 : 1}`,
+  },
+  dahua: {
+    label: 'Dahua / CP Plus',
+    path: (ch, sub) => `/cam/realmonitor?channel=${ch}&subtype=${sub ? 1 : 0}`,
+  },
+}
+
+/** rtsp://user:pass@ip:port/path with the login percent-encoded (passwords often contain @). */
+function cctvUrl(o: { ip: string; port: string; user: string; pass: string; brand: string; channel: number; sub: boolean }) {
+  const login = o.user ? `${encodeURIComponent(o.user)}:${encodeURIComponent(o.pass)}@` : ''
+  return `rtsp://${login}${o.ip.trim()}:${o.port.trim() || '554'}${CCTV_BRANDS[o.brand].path(o.channel, o.sub)}`
+}
+
+const inputClass = 'h-9 border border-graphite-600 bg-graphite-700 px-3 font-mono text-xs outline-none focus:border-signal'
+
+function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <label className={`flex flex-col gap-1.5 ${className ?? ''}`}>
+      <span className="font-mono text-[10px] tracking-[.14em] text-silver-muted">{label}</span>
+      {children}
+    </label>
+  )
+}
+
 function NetworkForm({ onDone }: { onDone: () => void }) {
   const { actions } = useStore()
+  const [mode, setMode] = useState<'cctv' | 'url'>('cctv')
   const [url, setUrl] = useState('http://192.168.1.12:8080/video')
-  const [name, setName] = useState('Phone')
+  const [name, setName] = useState('CCTV')
+  const [cctv, setCctv] = useState({ ip: '', port: '554', user: 'admin', pass: '', brand: 'hikvision', channel: 1, sub: true })
+  const set = (patch: Partial<typeof cctv>) => setCctv((c) => ({ ...c, ...patch }))
+  const ready = mode === 'url' ? url.trim() !== '' : cctv.ip.trim() !== ''
   return (
     <form
       className="flex flex-wrap items-end gap-3 border border-graphite-700 bg-void-raised p-3"
       onSubmit={async (e) => {
         e.preventDefault()
-        await actions.sources.add('network', url.trim(), name.trim())
+        await actions.sources.add('network', mode === 'url' ? url.trim() : cctvUrl(cctv), name.trim())
         onDone()
       }}
     >
-      <label className="flex min-w-[320px] flex-1 flex-col gap-1.5">
-        <span className="font-mono text-[10px] tracking-[.14em] text-silver-muted">STREAM URL</span>
-        <input value={url} onChange={(e) => setUrl(e.target.value)} className="h-9 border border-graphite-600 bg-graphite-700 px-3 font-mono text-xs outline-none focus:border-signal" />
-      </label>
-      <label className="flex w-48 flex-col gap-1.5">
-        <span className="font-mono text-[10px] tracking-[.14em] text-silver-muted">NAME</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} className="h-9 border border-graphite-600 bg-graphite-700 px-3 text-xs outline-none focus:border-signal" />
-      </label>
-      <Button type="submit" variant="primary" className="h-9">
+      <div className="flex w-full gap-2">
+        {(['cctv', 'url'] as const).map((m) => (
+          <Button key={m} type="button" variant={mode === m ? 'signal' : 'quiet'} className="h-7 text-[10px]" onClick={() => setMode(m)}>
+            {m === 'cctv' ? 'CCTV CAMERA (RTSP)' : 'STREAM URL / PHONE'}
+          </Button>
+        ))}
+      </div>
+      {mode === 'cctv' ? (
+        <>
+          <Field label="BRAND" className="w-40">
+            <select value={cctv.brand} onChange={(e) => set({ brand: e.target.value })} className={inputClass}>
+              {Object.entries(CCTV_BRANDS).map(([k, b]) => (
+                <option key={k} value={k}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="CAMERA IP" className="w-36">
+            <input value={cctv.ip} onChange={(e) => set({ ip: e.target.value })} placeholder="192.168.1.64" className={inputClass} />
+          </Field>
+          <Field label="PORT" className="w-16">
+            <input value={cctv.port} onChange={(e) => set({ port: e.target.value })} className={inputClass} />
+          </Field>
+          <Field label="USERNAME" className="w-28">
+            <input value={cctv.user} onChange={(e) => set({ user: e.target.value })} autoComplete="off" className={inputClass} />
+          </Field>
+          <Field label="PASSWORD" className="w-32">
+            <input type="password" value={cctv.pass} onChange={(e) => set({ pass: e.target.value })} autoComplete="off" className={inputClass} />
+          </Field>
+          <Field label="CHANNEL" className="w-20">
+            <input type="number" min={1} value={cctv.channel} onChange={(e) => set({ channel: Math.max(1, Number(e.target.value) || 1) })} className={inputClass} />
+          </Field>
+          <Field label="STREAM" className="w-32">
+            <select value={cctv.sub ? 'sub' : 'main'} onChange={(e) => set({ sub: e.target.value === 'sub' })} className={inputClass}>
+              <option value="sub">Sub (smooth)</option>
+              <option value="main">Main (full HD)</option>
+            </select>
+          </Field>
+        </>
+      ) : (
+        <Field label="STREAM URL" className="min-w-[320px] flex-1">
+          <input value={url} onChange={(e) => setUrl(e.target.value)} className={inputClass} />
+        </Field>
+      )}
+      <Field label="NAME" className="w-36">
+        <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+      </Field>
+      <Button type="submit" variant="primary" className="h-9" disabled={!ready}>
         CONNECT
       </Button>
       <p className="w-full font-mono text-[10px] text-silver-muted">
-        Phone and laptop must be on the same Wi-Fi. In the IP Webcam app, tap “Start server” and use the shown address + /video.
+        {mode === 'cctv'
+          ? 'Use the camera’s own login (usually admin), not the cloud app account. Channel = camera number on a DVR/NVR; 1 for a single camera. Laptop and camera must be on the same network.'
+          : 'Phone and laptop must be on the same Wi-Fi. In the IP Webcam app, tap “Start server” and use the shown address + /video.'}
       </p>
     </form>
   )

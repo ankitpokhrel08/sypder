@@ -105,6 +105,8 @@ export const api = {
   stopSource: (id: string) => request<Source>('POST', `/sources/${id}/stop`),
   removeSource: (id: string) => request<void>('DELETE', `/sources/${id}`),
   reconnectSource: (id: string) => request<Source>('POST', `/sources/${id}/reconnect`),
+  orientSource: (id: string, mirror: boolean, rotate180: boolean) =>
+    request<Source>('POST', `/sources/${id}/orientation`, { mirror, rotate180 }),
 
   quickScans: () => request<QuickScan[]>('GET', '/quickscans'),
   quickScan: (photo: File) => request<QuickScan>('POST', '/quickscans', form({ photo })),
