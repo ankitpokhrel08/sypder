@@ -1,0 +1,7 @@
+# build output (the PDF is copied to documentation/SPYDER_final_report.pdf)
+main.pdf
+*.aux
+*.bbl
+*.blg
+*.log
+*.out

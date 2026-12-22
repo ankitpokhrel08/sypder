@@ -1,0 +1,419 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\newcommand{\tauv}{\tau}
+
+\begin{document}
+
+\title{SPYDER: One-Shot Face Identification in Low-Resolution Surveillance Video with Quality-Aware Tracking and Calibrated Open-Set Search}
+
+\author{
+\IEEEauthorblockN{Aman Dhaubanjar, Ankit Pokhrel, Ayush Kumar Jha}
+\IEEEauthorblockA{Department of Electronics and Computer Engineering, Pulchowk Campus\\
+Institute of Engineering, Tribhuvan University, Lalitpur, Nepal\\
+PUL079BCT010, PUL079BCT016, PUL079BCT029}
+}
+
+\maketitle
+
+\begin{abstract}
+Finding a person in CCTV footage from a single reference photograph is hard: surveillance faces are small, blurred, compressed and poorly lit, the gallery holds one image per person, and most people who pass a camera are not on the watchlist. We present SPYDER, an end-to-end one-shot identification system for live and recorded surveillance video that combines SCRFD face detection, five-point alignment, a face quality score, IoU tracking, three interchangeable embedding networks (ArcFace R50, SFace and AdaFace IR-101), a FAISS vector index, and a decision threshold calibrated to a target false positive identification rate (FPIR). All three embedders are evaluated through the same detection and alignment pipeline. On SCface, with one mugshot per person against real surveillance cameras, AdaFace reaches 100\% rank-1 at 1.0 and 2.6\,m, 89.7\% at 4.2\,m and 76.2\% on infrared night cameras, exceeding published results obtained without fine-tuning. On LFW, with a clean enrolment image and a degraded probe, all models stay above 97\% verification accuracy down to 8\,px interocular distance, 15\,px motion blur and 20\% illumination. On 72 ChokePoint CCTV videos (1,281 people walking through doorways), every person is identified from one still photograph; at a threshold fixed before the experiment, 1.4\% of strangers raise an alert with ArcFace, and a threshold calibrated at one doorway holds its target false-alarm rate at another doorway recorded a month later. The video study also shows that a heuristic quality gate costs more recall than it saves in false alarms, and that IoU-tracker fragmentation, not recognition, sets the number of alerts per person. An HNSW index searches 241,453 real face embeddings 19 times faster than exact search at 98.5\% recall@10. The system runs on a laptop and was deployed on a real IP CCTV camera.
+\end{abstract}
+
+\begin{IEEEkeywords}
+one-shot face identification, surveillance video, low-resolution face recognition, open-set identification, threshold calibration, face quality, vector similarity search
+\end{IEEEkeywords}
+
+% =================================================================================================
+\section{Introduction}
+
+Surveillance cameras are everywhere, yet finding one person in their footage is still largely manual: an operator scrolls through hours of video, and recognising a person at a gate depends on the memory of whoever is on duty. Deep face recognition removes the need to train a classifier per person. A network maps any face to an embedding in which images of the same person lie close together, so a single reference photograph is enough to recognise someone the network has never seen~\cite{facenet,arcface}. On high-quality photographs this technology now matches or exceeds human accuracy~\cite{fiftyyears,frvt2}.
+
+Surveillance video breaks most assumptions behind those results. Faces are often 10--40 pixels between the eyes, viewed from above, blurred by motion and compressed by the camera~\cite{zouyuen,tinyface,survface}. The gallery contains one image per person, usually a frontal photograph taken under very different conditions from the probe~\cite{scface,siddique2025}. And the search is \emph{open set}: most people who pass a camera are not enrolled, so the system must be able to say ``no match'' and must control how often it raises false alarms~\cite{scheirer,gunther,frvt2}. Accuracy figures obtained on photographic benchmarks therefore say little about how a system behaves on a real camera~\cite{zhalgas2025}.
+
+A deployable system also involves parts that single-image benchmarks never exercise: frame sampling, tracking the same person across frames, deciding which faces are good enough to embed, turning scores into alerts, and searching large archives of stored embeddings. Errors in these parts reach the operator directly, for example as repeated alerts for one person or as alerts on strangers.
+
+This paper presents SPYDER (\emph{See. Identify. Investigate.}), a one-shot identification system for live and recorded surveillance video, and evaluates it at the level of both images and complete videos. Its contributions are:
+\begin{enumerate}
+\item An end-to-end system that enrols a person from one photograph and searches live CCTV streams (RTSP) and recorded video, with quality scoring, tracking, three interchangeable embedders, a FAISS vector index, an FPIR-calibrated threshold with an explicit no-match answer, evidence storage and an audit log, running on a laptop (Section~\ref{sec:system}).
+\item A comparison of ArcFace R50~\cite{arcface}, SFace~\cite{sface} and AdaFace IR-101~\cite{adaface} through the \emph{same} detector and alignment, on real surveillance cameras (SCface~\cite{scface}) and on controlled probe degradation (LFW~\cite{lfw}) (Sections~\ref{sec:scface}--\ref{sec:lfw}).
+\item A video-level evaluation on ChokePoint~\cite{chokepoint} of the parts that only act on video, namely the tracker, the quality gate and the alert logic, with per-appearance open-set metrics at a threshold fixed in advance and a cross-site calibration test (Section~\ref{sec:chokepoint}).
+\item A vector search study over 241,453 real face embeddings comparing exact, graph and inverted-file indexes (Section~\ref{sec:vector}).
+\end{enumerate}
+
+% =================================================================================================
+\section{Literature Review}
+\label{sec:related}
+
+\subsection{Face detection and alignment}
+Classical detectors such as the boosted Haar cascade of Viola and Jones~\cite{viola2001} fail on small, rotated or blurred faces. Deep detectors replaced them: MTCNN cascades three networks that jointly predict boxes and five landmarks~\cite{mtcnn}, and RetinaFace adds dense multi-task supervision in a single-stage design~\cite{retinaface}. SCRFD~\cite{scrfd} redistributes training samples towards small faces and searches for an efficient allocation of computation across the backbone, neck and head, which suits surveillance scenes with many small faces. Recognition networks expect a face warped to a canonical pose; the standard practice, used by ArcFace and AdaFace, is a similarity transform from the five detected landmarks to a fixed $112\times112$ template.
+
+\subsection{Deep face embeddings}
+DeepFace~\cite{deepface} first approached human accuracy on LFW with a deep network, and FaceNet~\cite{facenet} showed that a metric embedding trained with a triplet loss allows recognition, verification and clustering by distance alone, which is the basis of one-shot identification. Margin-based softmax losses then made the embedding space more discriminative: SphereFace~\cite{sphereface} uses a multiplicative angular margin, CosFace~\cite{cosface} an additive cosine margin and ArcFace~\cite{arcface} an additive angular margin on the hypersphere; ArcFace with a ResNet~\cite{resnet} backbone became the standard open model. SFace~\cite{sface} constrains intra- and inter-class distances with sigmoid curves to resist label noise and offers a much smaller network. AdaFace~\cite{adaface} adapts the margin to image quality, approximated by the feature norm, so that low-quality training images are neither ignored nor over-emphasised, and reports its largest gains on low-quality benchmarks such as IJB-C~\cite{ijbc} and TinyFace~\cite{tinyface}. Large training sets such as WebFace260M~\cite{webface260m} drove much of the progress; surveys~\cite{wangdeng,fiftyyears} trace this development, and a recent review of robustness concludes that the model with the best clean score is not necessarily the best under real capture conditions~\cite{zhalgas2025}.
+
+\subsection{Low-resolution and surveillance face recognition}
+Zou and Yuen~\cite{zouyuen} showed that recognition collapses below roughly $16\times16$ pixels. Two families of remedies exist: super-resolving the probe before recognition, e.g.\ FSRNet~\cite{fsrnet}, and learning resolution-robust embeddings, e.g.\ Deep Coupled ResNet (DCR)~\cite{dcr}, which trains branch networks that map high- and low-resolution faces into a common space. Aghdam et al.~\cite{aghdam} found that matching the resolution of the gallery to that of the probe and using resolution augmentation matter more than the architecture. A key lesson of this literature is that synthetic downsampling overstates achievable accuracy compared with native low-resolution capture, which motivated benchmarks built from real cameras. SCface~\cite{scface} pairs one mugshot per person with images from five surveillance cameras at 1.0, 2.6 and 4.2\,m and two infrared cameras. QMUL-SurvFace~\cite{survface} and TinyFace~\cite{tinyface} collect natively low-resolution faces at large scale. For video, YouTube Faces~\cite{ytf} and IJB-C~\cite{ijbc} use web or media video, while ChokePoint~\cite{chokepoint} records people walking through doorways under ceiling-mounted surveillance cameras with frame-level identity and eye annotations, which makes it suitable for evaluating a complete video pipeline. Enrolment from a single sample per person (SSPP) remains difficult; generating virtual samples from the one image recovers part of the lost intra-class variation~\cite{siddique2025}.
+
+\subsection{Face image quality}
+Because recognition accuracy depends strongly on image quality, face image quality assessment (FIQA) estimates how useful a face is for recognition. Early work learned quality from human judgements~\cite{bestrowden}. SER-FIQ~\cite{serfiq} measures the stability of embeddings under dropout, MagFace~\cite{magface} ties the embedding norm to quality, and CR-FIQA~\cite{crfiqa} learns the relative classifiability of a sample. In a video system a quality score can be used to skip faces before embedding, to select the best faces of a track, or to weight them during aggregation~\cite{nan,chokepoint}.
+
+\subsection{Video face recognition and tracking}
+A video provides many faces of the same person. Linking them into tracks reduces repeated decisions and allows set-level matching. The Neural Aggregation Network~\cite{nan} learns to weight the frames of a track. Multi-object trackers such as SORT~\cite{sort} associate detections with a Kalman motion model and IoU, and ByteTrack~\cite{bytetrack} also associates low-confidence detections to reduce fragmentation. Tracking errors matter in identification: a track that mixes two people can attach the wrong identity to a person, while a fragmented track produces several alerts for one appearance.
+
+\subsection{Open-set identification and threshold calibration}
+Closed-set metrics such as rank-1 accuracy assume that every probe is enrolled. Operational systems are evaluated in the open set~\cite{scheirer,gunther}, where NIST reports the false negative identification rate (FNIR) at a fixed false positive identification rate (FPIR), and the threshold is chosen from the scores of non-mated searches~\cite{frvt2}. A threshold estimated from too few non-mated searches is unreliable at low FPIR, and thresholds may not transfer across cameras or demographic groups~\cite{frvt8}.
+
+\subsection{Vector similarity search}
+With unit-length embeddings, cosine similarity equals the inner product, so identification reduces to maximum inner product search. FAISS~\cite{faiss} provides exact (flat) search and approximate indexes: inverted files with optional product quantisation~\cite{pq} and hierarchical navigable small world graphs (HNSW)~\cite{hnsw}, which give sub-millisecond search with high recall.
+
+\subsection{Research gap}
+Most published low-resolution results report closed-set accuracy on still images, often after fine-tuning on the target benchmark~\cite{dcr,aghdam}, and evaluate models in isolation from detection, tracking and alerting. What remains open for practitioners is how a complete pipeline built from current public models behaves on real surveillance imagery: how well one photograph works at a distance, how many false alarms an operator sees, whether a threshold set at one site holds at another, and whether components such as quality gates and trackers help. SPYDER is built and evaluated to answer these questions, using public models without fine-tuning and a single code path for the application and the experiments.
+
+% =================================================================================================
+\section{The SPYDER System}
+\label{sec:system}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{framework.png}
+\caption{The SPYDER framework, shown on ChokePoint CCTV footage. Top: inference on a live or recorded stream. Stage~1: a person is enrolled from one photograph; the template is the normalised mean of $K$ view embeddings. Stage~2: frames are sampled, faces detected, aligned, scored for quality and linked into tracks; the red box marks a motion-blurred face of the same person with low quality. Stage~3: each face embedding is compared with the watchlist by cosine similarity, and an alert is raised at or above the calibrated threshold $\tau$ for a human to confirm.}
+\label{fig:framework}
+\end{figure*}
+
+Fig.~\ref{fig:framework} gives an overview. Two modes share one perception path: \emph{Live Watch} compares every face from a live camera with an armed watchlist and raises alerts, and \emph{Recorded Search} indexes a video once and returns ranked appearances of a person, or an explicit no match.
+
+\subsection{Frame sources}
+Frames come from a laptop camera, a recorded file or a network camera. For IP cameras and DVR/NVR channels, SPYDER builds the RTSP URL from the brand, address, channel and stream, percent-encodes the credentials and reads the stream over TCP to avoid corrupted frames on lossy networks; credentials are removed from every name, log and error message. Recognition runs on frames sampled at 5\,fps; live video is displayed at the camera's own frame rate. Mirroring or $180^\circ$ rotation for inverted mounts is applied before detection.
+
+\subsection{Detection, alignment and quality}
+SCRFD-10G~\cite{scrfd} detects faces and five landmarks on a $640\times640$ input. Each face is warped by a similarity transform from its landmarks to the standard $112\times112$ ArcFace template. A quality score combines detector confidence $s$, interocular distance $d$ in pixels and the sharpness $v$ of the aligned crop (variance of the Laplacian):
+\begin{equation}
+Q = s \cdot \min\!\left(\frac{d}{32},1\right) \cdot \min\!\left(\frac{v}{150},1\right).
+\label{eq:quality}
+\end{equation}
+Faces with $Q$ below a configurable gate $g$ are not embedded. Fig.~\ref{fig:detection} shows the detector, landmarks, aligned crops and $Q$ on a ChokePoint frame. Section~\ref{sec:chokepoint} evaluates whether the gate helps.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{detection-demo.jpg}
+\caption{SCRFD-10G detections and five landmarks on a ChokePoint frame (800$\times$600), with the aligned crops, interocular distance (IOD) and quality $Q$ of Eq.~\eqref{eq:quality}. The person in the background has 13\,px between the eyes and $Q=0.03$.}
+\label{fig:detection}
+\end{figure}
+
+\subsection{Embedding models}
+Three recognisers are interchangeable at run time (Table~\ref{tab:models}): ArcFace R50~\cite{arcface} (512-d), SFace~\cite{sface} (128-d) and AdaFace IR-101~\cite{adaface} (512-d, exported to ONNX from the official checkpoint). All run through ONNX Runtime, on the Apple Neural Engine via CoreML when available. Embeddings are $\ell_2$-normalised, so cosine similarity is an inner product. Thresholds are calibrated per model and never compared across models.
+
+\begin{table}[t]
+\caption{Networks used (statistics read from the ONNX files). Latency on a MacBook Air M2, CoreML / CPU, per frame for the detector and per face for the embedders}
+\label{tab:models}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Params & Size & Output & Latency (ms) \\
+\midrule
+SCRFD-10G & 4.23\,M & 16.9\,MB & box, 5 pts & 17.8 / 90.7 \\
+ArcFace R50 & 43.59\,M & 174.4\,MB & 512-d & 3.2 / 51.3 \\
+SFace & 9.67\,M & 38.7\,MB & 128-d & 4.7 / 4.6 \\
+AdaFace IR-101 & 65.15\,M & 260.7\,MB & 512-d & 4.4 / 97.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{One-shot enrolment}
+The largest face in the reference photograph is detected and aligned. Optionally, $K$ augmented views imitating surveillance capture are generated (scale, blur, gain, $\pm8^\circ$ rotation). The template of subject $i$ is
+\begin{equation}
+\mathbf{t}_i = \frac{\sum_{k=1}^{K} \mathbf{e}_{ik}}{\left\lVert \sum_{k=1}^{K} \mathbf{e}_{ik} \right\rVert},
+\end{equation}
+where $\mathbf{e}_{ik}$ is the embedding of view $k$; $K=1$ is the plain one-shot baseline used in all experiments below. No network is retrained when a person is enrolled.
+
+\subsection{Tracking and alerting}
+Detections in consecutive sampled frames are linked greedily by box overlap (IoU $\geq 0.3$); a track ends when it is unmatched for 1\,s. For a face embedding $\mathbf{e}$ the score against subject $i$ is $s_i = \mathbf{t}_i^\top \mathbf{e}$, and a track is scored by its best face, $S_i = \max_{f \in \text{track}} s_i(f)$. Live Watch raises at most one alert per subject, camera and track when $\max_i S_i \geq \tau$, updates it while the person stays in view, and stores only the best face and one frame as evidence. Non-matching embeddings are discarded immediately, and no raw video is stored.
+
+\subsection{Threshold calibration}
+The threshold is set from non-mated scores, i.e.\ the best score of searches for people who are not enrolled. For a target FPIR $\alpha$,
+\begin{equation}
+\tau_\alpha = Q_{1-\alpha}\left(\{\max_i S_i^{(n)}\}_{n=1}^{N}\right),
+\end{equation}
+the $(1-\alpha)$ quantile over $N$ non-mated searches. Following the rule of thumb that a rate can only be estimated from about ten expected errors, $\tau_\alpha$ is marked reliable only if $N \geq 10/\alpha$; otherwise the interface shows it as provisional. Until a site is calibrated, SPYDER uses a provisional default $\tau=0.36$.
+
+\subsection{Recorded search and vector index}
+Every face of an indexed recording is stored with its time, track, box and quality, and its embedding is added to a FAISS inner-product index that is cached on disk, so a video is processed once and searched many times. A search scores the template against every stored face, keeps the best score per track, and returns tracks with $S_i \geq \tau$ ranked by score, or ``no match''.
+
+\subsection{Implementation}
+The system is written in Python 3.11 with ONNX Runtime, InsightFace, OpenCV, FFmpeg and FAISS; a FastAPI service drives a React operator console with a live camera wall, watchlist, alert review with evidence, enrolment, recorded search and an append-only audit log, backed by SQLite. Every alert is labelled unverified until an operator confirms it. The experiments call the same code as the application, and every result file records the command, configuration and code version.
+
+% =================================================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Datasets}
+Table~\ref{tab:data} summarises the data. None of the models was trained or fine-tuned on any of these datasets.
+
+\begin{table}[t]
+\caption{Evaluation data}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright}p{1.6cm}>{\raggedright}p{2.8cm}>{\raggedright\arraybackslash}p{3.05cm}}
+\toprule
+Dataset & Content & Protocol \\
+\midrule
+SCface~\cite{scface} & 130 people; 1 mugshot each; 5 visible cameras at 3 distances, 2 IR cameras & 2,730 probes; rank-1/5; open set with half the people as strangers (10 splits) \\
+LFW~\cite{lfw} & 6,000 pairs of web photographs & 10-fold verification; first image clean, second degraded \\
+ChokePoint \cite{chokepoint} & 29 people; 1 still each; 72 annotated videos from 3 ceiling cameras at 2 doorways (800$\times$600, 30\,fps) & 1,281 walk-throughs, 12,045 annotated faces; per-appearance open set (10 splits) \\
+Embeddings & 241,453 real 512-d face embeddings & recall@10 vs.\ exact search, latency, memory \\
+Live CCTV & Hikvision IP camera, RTSP, 704$\times$576 H.264 & end-to-end trial \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Degradation chain}
+For LFW the probe is degraded in the order a camera introduces the effects: motion blur, resolution loss (to a target interocular distance), illumination gain, Gaussian sensor noise and JPEG compression, one parameter at a time (Fig.~\ref{fig:degradation}). A ``CCTV-like'' setting combines 16\,px interocular distance, 5\,px blur, noise $\sigma=5$ and JPEG quality 50. The enrolment image is always kept clean, as in SPYDER's use case.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{degradation.pdf}
+\caption{The degradation chain applied to a ChokePoint still brought to LFW's median probe resolution (43\,px between the eyes). Only the probe is degraded; the enrolment image stays clean.}
+\label{fig:degradation}
+\end{figure}
+
+\subsection{Metrics}
+\emph{Rank-1} is the fraction of mated searches whose top candidate is correct. In the open set, the \emph{FPIR} is the fraction of non-mated searches that return any candidate with score $\geq\tau$, and the \emph{true positive identification rate} TPIR $=1-$FNIR is the fraction of mated searches that return the correct identity at rank 1 with score $\geq\tau$~\cite{frvt2}. For ChokePoint the search unit is an \emph{appearance}, i.e.\ one person walking through once, because that is what an operator experiences; a stranger appearance counts as a false alarm if any of its candidates reaches $\tau$. Verification accuracy on LFW follows the standard 10-fold protocol. Vector search is measured by recall@10 against exact search and by median single-query latency on one CPU core.
+
+\subsection{Hardware}
+All experiments ran on a MacBook Air M2 with 16\,GB of memory, except the extraction of ChokePoint embeddings, which ran on a cloud GPU; scoring then ran offline on the saved embeddings so that every tracker and gate variant uses identical detections.
+
+% =================================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Real surveillance cameras: SCface}
+\label{sec:scface}
+Every SCface probe was processed by SPYDER's own detector and alignment. Faces were found in 100\% of visible-light and 99.5\% of infrared images. Table~\ref{tab:scface} and Fig.~\ref{fig:scface} report rank-1 identification with one mugshot per person.
+
+\begin{table}[t]
+\caption{SCface rank-1 identification (\%), 130 people, one mugshot each}
+\label{tab:scface}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Probe & ArcFace R50 & SFace & AdaFace IR-101 \\
+\midrule
+1.0\,m (650) & \textbf{100.0} & 99.7 & \textbf{100.0} \\
+2.6\,m (650) & 99.5 & 96.2 & \textbf{100.0} \\
+4.2\,m (650) & 86.2 & 53.4 & \textbf{89.7} \\
+All visible (1,950) & 95.2 & 83.1 & \textbf{96.6} \\
+Infrared (780) & 74.1 & 46.5 & \textbf{76.2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{scface.pdf}
+\caption{SCface rank-1 by camera distance and type, through SPYDER's detection and alignment.}
+\label{fig:scface}
+\end{figure}
+
+One photograph is sufficient at 1.0 and 2.6\,m for all models (96.2--100\%). At 4.2\,m, where faces are about 12\,px between the eyes, AdaFace (89.7\%) and ArcFace (86.2\%) degrade gracefully while SFace falls to 53.4\%, and infrared night imagery is the hardest condition for all models. Rank-5 accuracy for AdaFace is 100\% at 1.0 and 2.6\,m and 99.1\% over all visible cameras. In the open set, with half the people enrolled and the rest as strangers, AdaFace identifies 99.9\%, 97.1\% and 82.3\% of mated probes at 1\% FPIR at 1.0\,m, 2.6\,m and over all visible cameras; because these thresholds are set on the same strangers, they are upper bounds (Section~\ref{sec:chokepoint} reports thresholds fixed in advance or set at another site).
+
+Replacing SPYDER's detected landmarks with the hand-marked landmarks supplied with SCface changes rank-1 by at most 4.8 points (SFace at 4.2\,m) and by at most 0.5 points for AdaFace on visible light. Detection and alignment are therefore not the bottleneck; the remaining errors come from resolution and infrared imaging.
+
+\textbf{Comparison with published results.} Table~\ref{tab:prior} places SPYDER's numbers next to results reported in the literature. Aghdam et al.~\cite{aghdam} use the same 130-person, one-mugshot setting without fine-tuning on SCface; DCR~\cite{dcr} tests on 80 people after fine-tuning on the other 50. With current public models and no fine-tuning, SPYDER exceeds both, most clearly at 4.2\,m. The comparison is indicative rather than controlled: the gains come mainly from newer embedding networks and training data, not from a new recognition method, and protocols differ in gallery preprocessing.
+
+\begin{table}[t]
+\caption{SCface rank-1 (\%) compared with published results}
+\label{tab:prior}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Method & Test people & 4.2\,m & 2.6\,m & 1.0\,m \\
+\midrule
+DCR~\cite{dcr}$^\dagger$ & 80 & 73.3 & 93.5 & 98.0 \\
+Aghdam et al.~\cite{aghdam} & 130 & 75.1 & 97.7 & 99.7 \\
+SPYDER, ArcFace R50 & 130 & 86.2 & 99.5 & 100.0 \\
+SPYDER, AdaFace IR-101 & 130 & \textbf{89.7} & \textbf{100.0} & \textbf{100.0} \\
+\bottomrule
+\multicolumn{5}{l}{\footnotesize $^\dagger$Fine-tuned on the remaining 50 SCface identities.}
+\end{tabular}
+\end{table}
+
+\subsection{Controlled degradation: LFW}
+\label{sec:lfw}
+Table~\ref{tab:lfw} isolates individual degradations with a clean enrolment image. All models stay above 97\% in every condition, and AdaFace stays above 99.3\%. Accuracy hides the more important effect, shown in Fig.~\ref{fig:lfw}: the mean same-person similarity falls from about 0.67--0.69 on clean probes to 0.52--0.57 at 8\,px and to 0.40--0.45 at 15\,px blur, while stranger similarity stays near zero (about 0.1 for SFace). The margin to a fixed threshold shrinks with quality, which is why the threshold must be calibrated on imagery from the target cameras rather than on photographs.
+
+\begin{table}[t]
+\caption{LFW verification accuracy (\%), clean enrolment vs.\ degraded probe}
+\label{tab:lfw}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Probe & ArcFace R50 & SFace & AdaFace IR-101 \\
+\midrule
+Clean & \textbf{99.82} & 99.55 & 99.80 \\
+IOD 16\,px & 99.80 & 99.50 & \textbf{99.82} \\
+IOD 8\,px & 99.58 & 98.69 & \textbf{99.70} \\
+Motion blur 15\,px & 98.77 & 97.21 & \textbf{99.34} \\
+Noise $\sigma=20$ & 99.68 & 98.92 & \textbf{99.76} \\
+JPEG quality 15 & \textbf{99.75} & 99.18 & \textbf{99.75} \\
+20\% illumination & 99.78 & 99.36 & \textbf{99.80} \\
+CCTV-like & \textbf{99.66} & 98.69 & 99.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{lfw.pdf}
+\caption{Mean cosine similarity of same-person (solid) and different-person (dotted) LFW pairs as the probe is degraded. The margin to a fixed threshold shrinks with resolution and blur.}
+\label{fig:lfw}
+\end{figure}
+
+\subsection{Real surveillance video: ChokePoint}
+\label{sec:chokepoint}
+Still-image benchmarks do not exercise sampling, tracking, the quality gate or alerting. We therefore ran SPYDER's complete video path on all 72 ChokePoint sequences with ground truth (both portals, entering and leaving, sessions 1--4, three cameras; the crowded session S5 has no annotations). Frames were sampled at 5\,fps as in the application. Each person was enrolled from their single still photograph only (Fig.~\ref{fig:chokepoint_samples}). SCRFD found 99.98\% of the 12,045 annotated faces.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{chokepoint_samples.jpg}
+\caption{ChokePoint: the only enrolment image of five people, a CCTV frame with SPYDER's detection, and four of SPYDER's aligned crops as each person walks towards the camera, with interocular distance, quality $Q$ and cosine similarity to the still (ArcFace R50).}
+\label{fig:chokepoint_samples}
+\end{figure*}
+
+\textbf{Identification and false alarms.} Table~\ref{tab:chokepoint} reports results at the application defaults: $\tau=0.36$, fixed before this experiment, no quality gate, the IoU tracker and tracks scored by their best face. Every enrolled person in every appearance was ranked first by all three models. ArcFace and AdaFace raised an alert on about 1 in 70 stranger walk-throughs, SFace on about 1 in 18, consistent with its weaker separation on SCface, and no alert named the wrong person. Results on the 16 most frontal sequences are the same. ChokePoint is close to saturated for identification (29 people, indoor light); its value lies in measuring the video components.
+
+\begin{table}[t]
+\caption{ChokePoint at the application defaults ($\tau=0.36$, no gate, IoU tracker, best face per track); half the people enrolled, 10 splits}
+\label{tab:chokepoint}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Model & Rank-1 & TPIR & FPIR & Alerts/person \\
+\midrule
+ArcFace R50 & 100.0 & 100.0 & \textbf{1.43} & 5.56 \\
+SFace & 100.0 & 99.9 & 5.61 & 5.52 \\
+AdaFace IR-101 & 100.0 & 99.9 & 1.60 & 5.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Threshold transfer across sites.} To estimate a deployable threshold without leakage, $\tau$ was calibrated on the stranger appearances of one portal and applied unchanged to the other portal, recorded a month later at a different door (both directions, 10 watchlists). With about 330 stranger appearances per portal, a 5\% target is reliable under the $N\geq10/\alpha$ rule and a 1\% target is only indicative. Table~\ref{tab:crossportal} shows that the calibrated threshold transfers: a 5\% target gave 4.7--5.1\% at the unseen portal with 99.8--100\% of enrolled people caught. The calibrated values also differ by model (0.26 for ArcFace and AdaFace, 0.39 for SFace), so one default threshold cannot suit all models.
+
+\begin{table}[t]
+\caption{Cross-portal calibration: $\tau$ set on the strangers of doorway A, applied unchanged at doorway B}
+\label{tab:crossportal}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Model & Target FPIR & $\tau$ (A) & FPIR (B) & TPIR (B) \\
+\midrule
+ArcFace R50 & 5\% & 0.264 & 4.74\% & 100.0\% \\
+SFace & 5\% & 0.386 & 5.01\% & 99.8\% \\
+AdaFace IR-101 & 5\% & 0.261 & 5.06\% & 100.0\% \\
+\midrule
+ArcFace R50 & 1\%$^*$ & 0.300 & 1.63\% & 100.0\% \\
+SFace & 1\%$^*$ & 0.426 & 1.54\% & 99.3\% \\
+AdaFace IR-101 & 1\%$^*$ & 0.300 & 1.67\% & 99.9\% \\
+\bottomrule
+\multicolumn{5}{l}{\footnotesize $^*$Indicative only: fewer than $10/\alpha$ non-mated searches.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{chokepoint.pdf}
+\caption{ChokePoint video study. (a) Alerts per enrolled person walking past at $\tau=0.36$, by matching unit. (b) Effect of the quality gate $g$ on identification and stranger alerts; points from right to left are $g=0,0.1,\dots,0.5$.}
+\label{fig:chokepoint}
+\end{figure}
+
+\textbf{Tracker.} The IoU tracker never placed two people in one track (purity 100\%), but at 5\,fps a person walking towards the camera moves and grows too much between sampled frames for consecutive boxes to overlap by 0.3. A walk-through was split into 5.6 tracks on average, and only 1.3\% stayed in a single track, so an operator would see about 5.6 alerts per person instead of one (Fig.~\ref{fig:chokepoint}a). Lowering the overlap to 0.1 halves this (2.5 alerts) without mixing people. Better tracks also reduce false alarms when a track is scored by the mean of its embeddings: ArcFace's FPIR fell from 1.43\% to 1.13\% with the looser tracker and to 0.84\% with an ideal tracker.
+
+\textbf{Quality gate.} Fig.~\ref{fig:chokepoint}b shows the trade-off of the gate. A gate of $g=0.3$ removes 36\% of annotated faces, and 3.8\% of people are then never identified, while ArcFace false alarms fall only from 1.43\% to 0.92\%. On this data the heuristic gate costs more recall than it saves in false alarms, so the application default is $g=0$, and the score is better used to rank or weight faces than to discard them.
+
+\subsection{Vector search at scale}
+\label{sec:vector}
+Table~\ref{tab:vector} and Fig.~\ref{fig:vector} compare FAISS indexes over 241,453 real 512-d face embeddings, one query at a time on one core, as the application searches. Exact search stays below 5\,ms up to 100,000 faces, which covers the archive of a single site. At 241k faces HNSW answers in 0.65\,ms, 19 times faster than exact search, while returning 98.5\% of the true top ten; IVF is similar in speed with lower recall, and product quantisation reduced recall@10 to 0.63 and was not considered further.
+
+\begin{table}[t]
+\caption{Vector search over real face embeddings (median query time; recall@10 and memory at 241k)}
+\label{tab:vector}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Index & 10k & 100k & 241k & R@10 & Memory \\
+\midrule
+Flat (exact) & 0.42\,ms & 4.93\,ms & 12.24\,ms & 1.000 & 495\,MB \\
+HNSW32, ef=128 & 0.27\,ms & 0.60\,ms & 0.65\,ms & 0.985 & 560\,MB \\
+HNSW32, ef=64 & 0.13\,ms & 0.34\,ms & 0.37\,ms & 0.962 & 560\,MB \\
+IVF, nprobe=64 & 0.15\,ms & 0.44\,ms & 0.70\,ms & 0.949 & 501\,MB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{vector_search.pdf}
+\caption{Median single-query time against index size (log--log); R@10 is recall@10 at 241k embeddings.}
+\label{fig:vector}
+\end{figure}
+
+\subsection{Live deployment and run time}
+SPYDER was connected to a Hikvision IP camera over RTSP (sub-stream, H.264, 704$\times$576, 25\,fps) through the console's CCTV form. One consenting volunteer was enrolled from a single photograph and armed. When the person entered the room, SPYDER detected, tracked and identified them from a side view with glasses and a scarf, with an ArcFace score of 0.50 against $\tau=0.36$, over 44 analysed frames in 14.7\,s (about 4.7 analysed frames per second), and created the alert, evidence and audit entry automatically. This trial demonstrates the complete path from a real CCTV stream to an operator alert; it is a single deployment, not a statistical study. On the M2 laptop, detection takes 17.8\,ms per frame and each embedding 3.2--4.7\,ms through CoreML (Table~\ref{tab:models}), and recorded video is indexed about 7.5 times faster than real time.
+
+% =================================================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Which model.} AdaFace IR-101 is the most accurate at a distance and at night and the most robust to blur and low resolution, which matches its quality-adaptive training objective~\cite{adaface}, at 4.4\,ms per face. ArcFace R50 is close behind and is the cheaper choice when many cameras share one machine. SFace is the smallest but loses accuracy at range and raises about four times more false alarms at the same threshold, so it suits only close-range cameras.
+
+\textbf{One photograph is enough at moderate range.} With a single frontal photograph, identification was 96--100\% on real cameras up to 2.6\,m, and 100\% on ChokePoint doorways, without fine-tuning. The binding constraint is resolution at long range: below about 12\,px between the eyes, accuracy drops for every model. Camera placement and lens choice therefore matter as much as the model.
+
+\textbf{Video components decide the operator experience.} On video, recognition was saturated, while the tracker determined how many alerts an operator receives and the quality gate determined how many people were missed. A simple heuristic quality score did not pay off as a hard gate. Learned quality measures~\cite{serfiq,magface,crfiqa}, trackers that tolerate large motion between sampled frames~\cite{bytetrack} and set-level aggregation~\cite{nan} target exactly these weaknesses.
+
+\textbf{Calibration.} A threshold fixed in advance gave 1.4\% false alarms for ArcFace on unseen video, and a threshold calibrated at one doorway held its target at another. The calibrated values differ by model, and the number of non-mated searches limits which targets can be estimated reliably. A deployment should therefore calibrate per model and per site, with enough stranger searches for the target FPIR.
+
+% =================================================================================================
+\section{Ethics, Privacy and Limitations}
+\label{sec:ethics}
+
+\textbf{Human in the loop.} SPYDER produces investigative leads, not decisions. Every alert is labelled unverified until an operator confirms or rejects it, and every enrolment, search and review action is written to an append-only audit log. Real-time remote biometric identification in public spaces is restricted or prohibited in several jurisdictions~\cite{euaiact}, and any deployment must follow local law and institutional approval.
+
+\textbf{Data minimisation.} No raw live video is stored; only the evidence of an alert (best face and one frame) is kept and removed after a retention period. Camera credentials are never displayed or logged. Volunteer data was collected with written consent and is not redistributed; public datasets were used under their research terms, and every face image in this paper comes from ChokePoint.
+
+\textbf{Limitations.} SCface and ChokePoint are small (130 and 29 people) and recorded with cooperative subjects indoors, and ChokePoint saturates identification. The 1\% FPIR figures rest on few non-mated searches, and the SCface open-set numbers use thresholds set on the same strangers. Crowded scenes were not evaluated because they lack ground truth, so tracker errors that mix people may be underestimated. Accuracy across demographic groups, known to vary between algorithms~\cite{frvt8,gendershades}, was not measured. A person whose face never turns towards a camera cannot be found, since SPYDER does not perform whole-body re-identification. The live trial involved one camera and one volunteer.
+
+% =================================================================================================
+\section{Conclusion}
+
+SPYDER shows that a single photograph is enough to identify a person in real surveillance imagery with public face recognition models on a laptop, provided the face is not too small. Through one shared pipeline, AdaFace IR-101 achieved 96.6\% rank-1 over all visible SCface cameras and 89.7\% at 4.2\,m without fine-tuning, all models identified every person in 72 ChokePoint videos, and a threshold set at one doorway held its false-alarm target at another. The video study shifted attention from recognition to the surrounding system: tracker fragmentation set the number of alerts per person, and a heuristic quality gate removed more true matches than false alarms. Future work will replace the IoU tracker with a motion-tolerant tracker and score tracks by aggregated embeddings, replace the heuristic quality score with a learned one, adapt the embedders to surveillance-quality faces, and extend live trials to more cameras, outdoor scenes and a demographic evaluation.
+
+\section*{Acknowledgment}
+We thank the Samsung Innovation Campus Artificial Intelligence course and its tutors for their guidance, and the Department of Electronics and Computer Engineering, Pulchowk Campus, for its support. We thank the volunteer who took part in the live trial, and the authors of SCface, LFW and ChokePoint for making their data available for research.
+
+\section*{Author Contributions}
+A.~Dhaubanjar: detection, alignment, quality score, embedding models, augmented enrolment and degradation chain. A.~Pokhrel: FAISS index and search, vector search study, threshold calibration and benchmark evaluation (SCface, LFW, ChokePoint). A.~K.~Jha: application backend and operator console, camera and CCTV ingestion, audit log and throughput.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
