@@ -1,10 +1,25 @@
-# SPYDER
+<p align="center">
+  <img src="documentation/assets/spyder-logo-banner.png" alt="SPYDER: see, identify, investigate" width="360">
+</p>
 
-One-shot person identification from low-resolution surveillance video. Enrol a person from one photo; SPYDER watches live cameras (laptop, RTSP CCTV, phone) and searches recorded footage, raising a candidate match with evidence. Nothing is retrained per person.
+<p align="center">
+  <b>One-shot person identification from low-resolution surveillance video.</b><br>
+  One photo to enrol · live CCTV and recorded footage · no retraining per person
+</p>
+
+<p align="center">
+  <a href="#results">Results</a> ·
+  <a href="#chokepoint-real-cctv-video">ChokePoint</a> ·
+  <a href="#run">Run</a> ·
+  <a href="documentation/benchmarks.html">Benchmarks page</a> ·
+  <a href="documentation/SPYDER_final_report.pdf">Final report</a>
+</p>
+
+Enrol a person from one photo; SPYDER watches live cameras (laptop, RTSP CCTV, phone) and searches recorded footage, raising a candidate match with evidence. Nothing is retrained per person.
 
 Output is an **investigative lead**, never a decision: every match is unverified until a human confirms it.
 
-![SCRFD detection, 5-point landmarks and aligned 112×112 crops with IOD and quality score](documentation/assets/detection-demo.jpg)
+![The SPYDER framework on real ChokePoint CCTV footage: one-shot enrolment, detection, quality gate and tracking, then matching against the watchlist](documentation/figures/spyder_framework_flat.png)
 
 ## Pipeline
 
@@ -20,6 +35,8 @@ recorded: FAISS inner-product index per video (cached) → best score per track,
 - **Threshold:** τ = (1 − FPIR) quantile of non-mated scores, accepted only with ≥ 10/FPIR searches. Uncalibrated τ is shown as provisional.
 - **Live sources:** OpenCV/FFmpeg; RTSP over TCP. Hikvision/Dahua paths are built from IP, login and channel; credentials are stripped from names, logs and errors. Mirror / rotate 180° is applied before detection.
 
+![SCRFD detection, 5-point landmarks and aligned 112×112 crops with IOD and quality score](documentation/assets/detection-demo.jpg)
+
 | Model | Params | ONNX | Output | CoreML / CPU (M2) |
 |---|---|---|---|---|
 | SCRFD-10G | 4.23 M | 16.9 MB | boxes + 5 pts | 17.8 / 90.7 ms per frame |
@@ -31,7 +48,11 @@ recorded: FAISS inner-product index per video (cached) → best score per track,
 
 All numbers come from the app's own detector, alignment and embedders, on a MacBook Air M2.
 
-**SCface:** 130 subjects, one mugshot each, 2,730 probes from real surveillance cameras. Rank-1:
+### SCface: distance and infrared
+
+130 subjects, one mugshot each, 2,730 probes from real surveillance cameras. Rank-1 (%):
+
+![SCface rank-1 by distance and in infrared](documentation/figures/scface_rank1.png)
 
 | Probe | ArcFace R50 | SFace | AdaFace IR-101 |
 |---|---|---|---|
@@ -43,7 +64,11 @@ All numbers come from the app's own detector, alignment and embedders, on a MacB
 
 Faces were detected in 100% (visible) and 99.5% (IR) of probes. Open set, with half the subjects as strangers and the mean of 10 splits, AdaFace reaches TPIR 99.9 / 97.1% at FPIR 1% for 1.0 / 2.6 m.
 
-**LFW:** 6,000 pairs, 10-fold. The enrolment image stays clean and only the probe is degraded.
+### LFW: degraded probes
+
+6,000 pairs, 10-fold. The enrolment image stays clean and only the probe is degraded.
+
+![LFW accuracy with a clean enrolment photo and a degraded probe](documentation/figures/lfw_bars.png)
 
 | Probe | ArcFace R50 | SFace | AdaFace IR-101 |
 |---|---|---|---|
@@ -54,13 +79,40 @@ Faces were detected in 100% (visible) and 99.5% (IR) of probes. Open set, with h
 | JPEG q15 | 99.75 | 99.18 | **99.75** |
 | 20% light | 99.78 | 99.36 | **99.80** |
 
-**Vector search:** 241,453 real 512-d face embeddings, one query at a time, one core.
+### ChokePoint: real CCTV video
+
+[ChokePoint](https://arma.sourceforge.net/chokepoint/) films people walking naturally through two doorways with three ceiling cameras (800×600, 30 fps), with ground-truth eyes and identity in every frame. Each person is enrolled from **one still photo** and searched for in all 72 annotated sequences (both portals, sessions 1–4, all cameras): 1,281 walk-throughs and 12,045 annotated faces, through the complete SPYDER video path (SCRFD → IoU tracker → quality gate → embedder). Nothing is trained or tuned on ChokePoint.
+
+![ChokePoint people: the one enrolment still, a CCTV frame with SPYDER's detection, and aligned face crops as they walk in, with IOD, quality and cosine to the still](documentation/figures/e15_samples.jpg)
+
+| ArcFace R50 / SFace / AdaFace IR-101 | Result |
+|---|---|
+| Faces detected | 99.98% of annotated faces |
+| People identified (rank-1, per walk-through) | 100 / 100 / 100% |
+| Strangers alerting at the default τ = 0.36 (fixed before seeing the data; half the people as strangers, 10 splits) | 1.4 / 5.6 / 1.6%, no alert named the wrong person |
+| τ set on one portal, used on the other (target 5% strangers) | 4.7 / 5.0 / 5.1% strangers, TPIR 100 / 99.8 / 100% |
+
+![Alerts per person walking past at τ = 0.36](documentation/figures/e15_alerts.png)
+
+The tracker never mixed two people (track purity 100%), but at IoU ≥ 0.3 one walk-through splits into about 5.6 tracks, so one person raises several alerts; a looser IoU ≥ 0.1 halves that. The quality gate trades recall for fewer stranger alerts:
+
+![Quality gate: people identified vs strangers alerting](documentation/figures/e15_gate.png)
+
+ChokePoint is close to saturated for identification (29 people, indoor light); it shows the pipeline works end to end on real video, while SCface separates the models. Full write-up: [SPYDER_chokepoint_evaluation.pdf](documentation/SPYDER_chokepoint_evaluation.pdf).
+
+### Vector search
+
+241,453 real 512-d face embeddings, one query at a time, one core.
+
+![Query time vs index size for exact and approximate search](documentation/figures/vector_search.png)
 
 | Index | 10k | 100k | 241k | Recall@10 | Memory |
 |---|---|---|---|---|---|
 | Flat (exact, default) | 0.42 ms | 4.93 ms | 12.24 ms | 1.000 | 495 MB |
 | HNSW32, ef 128 | 0.27 ms | 0.60 ms | 0.65 ms | 0.985 | 560 MB |
 | IVF, nprobe 64 | 0.15 ms | 0.44 ms | 0.70 ms | 0.949 | 501 MB |
+
+### Live CCTV and throughput
 
 **Live CCTV:** a Hikvision IP camera over RTSP (704×576, H.264). An enrolled subject was identified live at cosine 0.50 against τ = 0.36 (ArcFace), tracked for 44 frames over 14.7 s, with one alert raised and its evidence saved.
 
@@ -110,8 +162,9 @@ Prefix with `uv run`. Config: `configs/default.yaml`, overridden by `configs/loc
 | `e12_survface_operating` | SurvFace under app conditions: watchlist size, track averaging, fusion |
 | `e13_vector_search` | Flat vs HNSW vs IVF(-PQ): latency, recall@10, memory |
 | `e14_scface` | SCface one mugshot vs surveillance cams, pipeline vs annotated landmarks |
+| `e15_chokepoint` | ChokePoint real CCTV video: tracker, quality gate, open set, cross-portal τ |
 
-Benchmarks are expected in `data/benchmarks/{lfw,scface,survface,tinyface}`.
+Benchmarks are expected in `data/benchmarks/{lfw,scface,survface,tinyface,chokepoint}`. README charts: `uv run --group eval python documentation/figures/readme_charts.py`.
 
 ## Data and licences
 

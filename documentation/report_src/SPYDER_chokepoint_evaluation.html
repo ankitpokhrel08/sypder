@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SPYDER · Evaluation on real surveillance video (ChokePoint)</title>
+<style>
+@page { size: A4; margin: 22mm 20mm 20mm 20mm; }
+body { font-family: "Times New Roman", Georgia, serif; font-size: 11.5pt; line-height: 1.45; color: #111; }
+h1 { font-size: 20pt; margin: 0 0 4px; }
+.sub { color: #444; margin: 0 0 18px; }
+h2 { font-size: 14pt; margin: 22px 0 6px; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
+h3 { font-size: 12pt; margin: 14px 0 4px; }
+p { margin: 6px 0; text-align: justify; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 4px; font-size: 10pt; page-break-inside: avoid; }
+th, td { border-top: 1px solid #ccc; border-bottom: 1px solid #ccc; padding: 4px 6px; text-align: right; }
+th { background: #f1f3f7; font-weight: bold; }
+th:first-child, td:first-child, td.l, th.l { text-align: left; }
+.cap { font-size: 10pt; color: #333; margin: 2px 0 12px; text-align: center; }
+.tcap { font-size: 10pt; font-weight: bold; margin: 12px 0 2px; }
+.keep { page-break-inside: avoid; break-inside: avoid; }
+figure { margin: 10px 0; page-break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; }
+.box { border: 1px solid #b9c3d8; background: #f6f8fc; padding: 8px 12px; margin: 10px 0; page-break-inside: avoid; }
+.box ul { margin: 4px 0; padding-left: 18px; }
+b.good { color: #1f6f2f; } b.bad { color: #a12828; }
+ol.refs { font-size: 10pt; padding-left: 18px; }
+</style>
+</head>
+<body>
+
+<h1>SPYDER: Evaluation on Real Surveillance Video</h1>
+<p class="sub">Experiment E15 · ChokePoint dataset · one still photo per person against CCTV video, run through the complete SPYDER pipeline<br>
+Aman Dhaubanjar, Ankit Pokhrel, Ayush Kumar Jha · Samsung Innovation Campus AI capstone, Pulchowk Campus · December 2026</p>
+
+<div class="box"><b>Summary.</b>
+<ul>
+<li>On 72 real CCTV videos (1,281 people walking through a door), every enrolled person was identified from a single still photo, with all three models: <b class="good">100% rank-1</b>; faces were detected in 99.98% of annotated frames.</li>
+<li>At the app's default threshold τ = 0.36, fixed before seeing this data, <b class="good">1.4% of strangers</b> raised an alert with ArcFace R50 (1.6% AdaFace, 5.6% SFace). No alert named the wrong person.</li>
+<li>A threshold set on one doorway's strangers and used unchanged at the other doorway a month later gave <b class="good">4.7–5.1% false alarms for a 5% target</b>: calibration transfers between sites.</li>
+<li>The IoU tracker never mixed two people, but split each walk-past into <b class="bad">5.6 tracks</b> on average, so an operator would see about 5.6 alerts per person instead of one.</li>
+<li>The quality gate removes usable faces: at gate 0.3, 3.8% of people were never identified, for a small drop in false alarms (1.4% → 0.9%). The default (gate off) is the better setting.</li>
+</ul></div>
+
+<h2>1. Motivation</h2>
+<p>The earlier benchmarks (SCface, LFW) use still images. They measure recognition, but not the parts of SPYDER that only act on video: sampling, the IoU tracker that groups detections of one person, the quality gate that decides which faces are embedded, and the alert logic that turns scores into alerts. This experiment runs those parts on real surveillance video with known identities, to answer three questions: does one-shot identification hold on video, how many false alarms does the default threshold give, and do the tracker and quality gate help.</p>
+
+<h2>2. Dataset</h2>
+<p>ChokePoint [1] was recorded with three AXIS P1343 cameras mounted above two doorways (portals), filming people walking through naturally at 800×600 pixels and 30 frames per second. Portal 2 was recorded one month after portal 1. Every frame carries ground-truth eye positions and identity, and the dataset provides one high-resolution still photograph per person. We use all 72 sequences that have ground truth (both portals, entering and leaving, sessions 1–4, all three cameras); the crowded sessions (S5) have no ground truth and are excluded.</p>
+<div class="keep"><p class="tcap">Table 1: Data used</p>
+<table>
+<tr><th class="l">Item</th><th>Value</th></tr>
+<tr><td>Enrolled people</td><td>29, one still photo each</td></tr>
+<tr><td>Video sequences</td><td>72 (2 portals × enter/leave × 4 sessions × 3 cameras; portal 2 split by recording day)</td></tr>
+<tr><td>Annotated faces in sampled frames</td><td>12,045 (frames sampled at 5 fps, as in the app)</td></tr>
+<tr><td>Appearances (one person walking through once)</td><td>1,281</td></tr>
+<tr><td>Faces detected by SPYDER (SCRFD-10G)</td><td>20,912 detections; 99.98% of annotated faces found</td></tr>
+</table></div>
+
+<figure><img src="../figures/e15_samples.jpg" style="width:78%"><div class="cap">Figure 1: Five ChokePoint people. Left: the only enrolment image. Then a CCTV frame from camera 1 (SPYDER's detection in green) and four of SPYDER's aligned face crops as the person walks toward the camera, with interocular distance (IOD), quality score Q and cosine similarity to the still (ArcFace R50).</div></figure>
+
+<h2>3. Method</h2>
+<p><b>Pipeline.</b> Each sequence is processed exactly as the app processes a recording: frames sampled at 5 fps; SCRFD-10G detection with 5 landmarks; the greedy IoU tracker (IoU ≥ 0.3, track ends after 1 s); quality score Q = det × min(IOD/32, 1) × min(sharpness/150, 1); similarity alignment to 112×112; embedding with ArcFace R50, SFace and AdaFace IR-101. Every detection is matched to the ground truth by eye position. The whole video set was processed on a Kaggle GPU; scoring runs offline on the saved embeddings, so the tracker and gate variants below are evaluated on identical detections.</p>
+<p><b>Enrolment.</b> Each person is enrolled from their still photo only (largest face, one view). No video frame is used for enrolment and nothing is trained on ChokePoint.</p>
+<p><b>Decision unit.</b> Results are counted per <i>appearance</i> (one person walking through once), which is what an operator cares about. Every ground-truth appearance counts, including any whose faces were never detected or were all removed by the gate.</p>
+<p><b>Matching units.</b> <i>Every frame</i>: each face is a separate candidate (no tracker). <i>App tracker</i>: candidates are tracks, scored by their best face, which is what SPYDER's search does. <i>Looser tracker</i>: the same tracker re-run offline with IoU ≥ 0.1. <i>Perfect tracker</i>: one track per ground-truth appearance, the upper bound for any tracker. Tracks can also be scored by the mean of their face embeddings.</p>
+<p><b>Open set.</b> Half the people are enrolled and the rest act as strangers, over 10 random splits. A stranger appearance is a false alarm if any of its candidates scores ≥ τ; an enrolled appearance is caught if a candidate is assigned to the correct person with score ≥ τ. The main threshold is the app's default τ = 0.36, fixed before this experiment, so those numbers involve no tuning on test data.</p>
+
+<h2>4. Results</h2>
+<h3>4.1 Identification and false alarms</h3>
+<div class="keep"><p class="tcap">Table 2: Results at the app's defaults (τ = 0.36, quality gate off, app tracker, tracks scored by their best face)</p>
+<table>
+<tr><th class="l">Model</th><th>Rank-1 (all enrolled)</th><th>Enrolled people caught</th><th>Strangers alerting (FPIR)</th><th>Alerts per enrolled person</th><th>Alerts naming wrong person</th></tr>
+<tr><td>ArcFace R50</td><td>100.0%</td><td>100.0%</td><td><b>1.43%</b></td><td>5.56</td><td>0</td></tr>
+<tr><td>SFace</td><td>100.0%</td><td>99.9%</td><td>5.61%</td><td>5.52</td><td>0</td></tr>
+<tr><td>AdaFace IR-101</td><td>100.0%</td><td>99.9%</td><td>1.60%</td><td>5.55</td><td>0</td></tr>
+</table></div>
+<p>Every person in every appearance was ranked first by all three models. At the default threshold ArcFace and AdaFace alerted on about 1 in 70 strangers walking past, while SFace alerted on about 1 in 18, consistent with its weaker separation on SCface. Results on the 16 sequences with the most frontal view are the same (100% rank-1; 1.5% / 5.8% / 1.6% false alarms).</p>
+<p>ChokePoint is close to saturated for identification: 29 people, indoor light and 800×600 video. It shows that the pipeline works end to end on real video; it does not separate the three models, which SCface does better.</p>
+
+<h3>4.2 Threshold calibrated at one site, used at another</h3>
+<p>To estimate a deployable threshold without data leakage, τ was set on the stranger appearances of one portal and applied unchanged to the other portal, recorded a month later at a different door; both directions and 10 random watchlists. Each portal has about 330 stranger appearances. SPYDER's reliability rule requires at least 10 / FPIR searches, so a 5% target is reliable here and a 1% target is only indicative.</p>
+<div class="keep"><p class="tcap">Table 3: Cross-portal threshold (app tracker, best face)</p>
+<table>
+<tr><th class="l">Model</th><th>Target false alarms</th><th>Reliable?</th><th>τ set at portal A</th><th>False alarms at portal B</th><th>Enrolled caught at portal B</th></tr>
+<tr><td>ArcFace R50</td><td>5%</td><td>yes</td><td>0.264</td><td>4.74%</td><td>100.0%</td></tr>
+<tr><td>SFace</td><td>5%</td><td>yes</td><td>0.386</td><td>5.01%</td><td>99.8%</td></tr>
+<tr><td>AdaFace IR-101</td><td>5%</td><td>yes</td><td>0.261</td><td>5.06%</td><td>100.0%</td></tr>
+<tr><td>ArcFace R50</td><td>1%</td><td>no (needs 1,000)</td><td>0.300</td><td>1.63%</td><td>100.0%</td></tr>
+<tr><td>SFace</td><td>1%</td><td>no</td><td>0.426</td><td>1.54%</td><td>99.3%</td></tr>
+<tr><td>AdaFace IR-101</td><td>1%</td><td>no</td><td>0.300</td><td>1.67%</td><td>99.9%</td></tr>
+</table></div>
+<p>The calibrated threshold transfers: a 5% target gave 4.7–5.1% at the unseen portal, and a 1% target gave 1.5–1.7%. The threshold set on one portal was within 0.02–0.03 of the best threshold for the other. Note that the calibrated τ for ArcFace and AdaFace (0.26–0.30) is lower than the default 0.36, while SFace's (0.39–0.43) is higher: one default value does not suit all models, which is why SPYDER calibrates per model.</p>
+
+<h3>4.3 Tracker</h3>
+<div class="keep"><p class="tcap">Table 4: How well the trackers group one person's faces</p>
+<table>
+<tr><th class="l">Tracker</th><th>Tracks</th><th>Tracks mixing two people</th><th>Tracks per appearance</th><th>Appearances kept in one track</th><th>Alerts per enrolled person (ArcFace)</th></tr>
+<tr><td>Every frame (no tracker)</td><td>—</td><td>—</td><td>9.4 faces</td><td>—</td><td>9.35</td></tr>
+<tr><td>App tracker, IoU ≥ 0.3</td><td>7,217</td><td>0</td><td>5.63</td><td>1.3%</td><td>5.56</td></tr>
+<tr><td>Looser tracker, IoU ≥ 0.1</td><td>3,293</td><td>0</td><td>2.57</td><td>33.3%</td><td>2.51</td></tr>
+<tr><td>Perfect tracker</td><td>1,281</td><td>0</td><td>1.00</td><td>100%</td><td>1.00</td></tr>
+</table></div>
+<figure><img src="../figures/e15_alerts.png" style="width:80%"><div class="cap">Figure 2: Alerts raised per enrolled person walking past, at τ = 0.36.</div></figure>
+<p>The tracker is reliable in one sense: no track ever contained two people. But at 5 fps a person walking toward the camera moves and grows too much between sampled frames for consecutive boxes to overlap by 0.3, so a single walk-past is split into about six tracks, and only 1.3% of walk-pasts stay in one track. Each fragment can raise its own alert, so the operator sees about 5.6 alerts for one person. A looser overlap (0.1) halves this. Better tracking also lowers false alarms: scoring a track by the mean of its embeddings reduced ArcFace false alarms from 1.43% to 1.13% with the looser tracker and to 0.84% with a perfect tracker. Because the crowded sequences were excluded, the "no mixing" result holds for one person in view at a time.</p>
+
+<h3>4.4 Quality gate</h3>
+<div class="keep"><p class="tcap">Table 5: Effect of the quality gate (ArcFace R50, app tracker, τ = 0.36)</p>
+<table>
+<tr><th class="l">Quality gate</th><th>Annotated faces kept</th><th>People identified (rank-1)</th><th>Strangers alerting</th><th>Alerts per enrolled person</th></tr>
+<tr><td>0 (app default)</td><td>100%</td><td>100.0%</td><td>1.43%</td><td>5.56</td></tr>
+<tr><td>0.1</td><td>88.8%</td><td>99.2%</td><td>1.33%</td><td>5.17</td></tr>
+<tr><td>0.2</td><td>76.2%</td><td>98.1%</td><td>1.04%</td><td>4.42</td></tr>
+<tr><td>0.3</td><td>64.1%</td><td>96.2%</td><td>0.92%</td><td>3.72</td></tr>
+<tr><td>0.4</td><td>54.3%</td><td>93.1%</td><td>0.77%</td><td>3.19</td></tr>
+<tr><td>0.5</td><td>46.1%</td><td>88.8%</td><td>0.69%</td><td>2.73</td></tr>
+</table></div>
+<figure><img src="../figures/e15_gate.png" style="width:85%"><div class="cap">Figure 3: The quality gate trades missed people for fewer false alarms. The three models' rank-1 curves overlap because the misses come from faces the gate removed before matching.</div></figure>
+<p>Every gate level loses enrolled people. Many faces with a low quality score still match correctly (Figure 1: subject 0017's first crop has Q = 0.08 but cosine 0.53, well above τ). The score's sharpness term is strict for real CCTV, where moderate motion blur is normal. A gate of 0.3 removes 36% of real faces and misses 3.8% of people to bring false alarms from 1.4% to 0.9%; calibrating τ or averaging over a track reduces false alarms without missing anyone. Keeping the gate off, as in the app's current default, is the better choice.</p>
+
+<h2>5. Discussion and limitations</h2>
+<p>One still photo was enough to identify every person walking through these doorways, through SPYDER's own detection, alignment and embedding, and the false alarm rate at the default threshold was low for ArcFace and AdaFace. The threshold rule SPYDER uses (calibrate on strangers) carried over from one doorway to another a month later. The video test also exposed two engineering problems that still-image benchmarks cannot show: the tracker fragments people at 5 fps, and the quality gate is too aggressive.</p>
+<p><b>Limitations.</b> Only 29 people and good indoor cameras, so identification saturates and the models are not separated. About 330 stranger appearances per portal make 1% false alarm estimates indicative only. Crowded scenes were not evaluated because they lack ground truth, so tracker errors that mix people may be underestimated. The 1% and 5% "TPIR at FPIR" values computed with a threshold chosen on the same strangers (reported in the result files) are upper bounds; the fixed-τ and cross-portal results above are the deployable figures.</p>
+
+<h2>6. Conclusions and next steps</h2>
+<ul>
+<li>One-shot identification works on real surveillance video: 100% rank-1 from one still photo, 1.4% false alarms at the default threshold (ArcFace R50).</li>
+<li>Calibrating τ from strangers at one site transfers to another; per-model calibration should replace the single provisional default.</li>
+<li>Replace the IoU tracker with ByteTrack [2] or link tracks by face embedding, and score tracks by their mean embedding: this targets one alert per person and fewer false alarms.</li>
+<li>Keep the quality gate off by default; revisit the sharpness term of the quality score before using the gate.</li>
+<li>Repeat on crowded footage with annotations, and on the team's own Hikvision recordings.</li>
+</ul>
+
+<h2>Reproducibility</h2>
+<p>Code: <code>eval/experiments/e15_chokepoint.py</code> (stage <code>extract</code> on GPU, stage <code>analyse</code> offline in about 25 s). Results: <code>eval/results/e15_chokepoint*.csv</code>, each with date, command and configuration in its header. Interactive charts and full tables: <code>documentation/benchmarks.html</code>.</p>
+
+<h2>References</h2>
+<ol class="refs">
+<li>Y. Wong, S. Chen, S. Mau, C. Sanderson, B. C. Lovell. Patch-based probabilistic image quality assessment for face selection and improved video-based face recognition. IEEE CVPR Workshops (Biometrics), pages 81–88, 2011. Dataset licence CC BY-NC 4.0.</li>
+<li>Y. Zhang, P. Sun, Y. Jiang, et al. ByteTrack: Multi-object tracking by associating every detection box. ECCV, 2022.</li>
+</ol>
+</body>
+</html>
