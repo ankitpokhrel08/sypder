@@ -35,7 +35,7 @@ recorded: FAISS inner-product index per video (cached) → best score per track,
 - **Threshold:** τ = (1 − FPIR) quantile of non-mated scores, accepted only with ≥ 10/FPIR searches. Uncalibrated τ is shown as provisional.
 - **Live sources:** OpenCV/FFmpeg; RTSP over TCP. Hikvision/Dahua paths are built from IP, login and channel; credentials are stripped from names, logs and errors. Mirror / rotate 180° is applied before detection.
 
-![SCRFD detection, 5-point landmarks and aligned 112×112 crops with IOD and quality score](documentation/assets/detection-demo.jpg)
+![SCRFD detection, 5-point landmarks and aligned 112×112 crops with IOD and quality score on a ChokePoint CCTV frame](documentation/assets/detection-demo.jpg)
 
 | Model | Params | ONNX | Output | CoreML / CPU (M2) |
 |---|---|---|---|---|
